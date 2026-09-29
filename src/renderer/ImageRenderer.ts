@@ -18,6 +18,34 @@ import { renderPdfToImage } from '../utils/pdfRenderer';
 import { emuToPx } from '../parser/units';
 import { SafeXmlNode } from '../parser/XmlParser';
 import { isAllowedExternalMediaUrl, isAllowedExternalUrl } from '../utils/urlSafety';
+
+/** Extension URI of the svgBlip extension (PowerPoint vector images). */
+export const SVG_BLIP_EXTENSION_URI = '{96DAC541-7B7A-43D3-8B79-37D633B846F1}';
+
+/**
+ * Resolve the vector (SVG) image reference of a blip, if present. PowerPoint
+ * stores vector images in the svgBlip extension alongside a raster fallback.
+ */
+export function findSvgBlipEmbedId(blip: SafeXmlNode): string | null {
+  // Tolerate malformed files with more than one extLst element.
+  for (const extLst of blip.children('extLst')) {
+    for (const ext of extLst.children('ext')) {
+      if (ext.attr('uri') !== SVG_BLIP_EXTENSION_URI) continue;
+      const svgBlip = ext.child('svgBlip');
+      const svgId = svgBlip.attr('embed') ?? svgBlip.attr('r:embed');
+      if (svgId) return svgId;
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolve the preferred image reference of a blip: prefer the vector svgBlip
+ * extension so SVG artwork stays crisp; fall back to the raster embed.
+ */
+export function getPreferredBlipEmbedId(blip: SafeXmlNode): string | null {
+  return findSvgBlipEmbedId(blip) ?? blip.attr('embed') ?? blip.attr('r:embed') ?? null;
+}
 import { resolveSlideNavigationIndex, slideJumpTitle } from './navigation';
 import { renderCustomGeometry } from '../shapes/customGeometry';
 import { getPresetShapePath } from '../shapes/presets';
@@ -109,7 +137,10 @@ export function renderImage(node: PicNodeData, ctx: RenderContext): HTMLElement 
   }
 
   // ---- Resolve image data ----
-  const embedId = node.blipEmbed;
+  // Prefer the svgBlip extension (vector) when present; fall back to the
+  // parsed raster embed reference.
+  const embedId =
+    findSvgBlipEmbedId(node.source.child('blipFill').child('blip')) ?? node.blipEmbed;
   let url: string | undefined;
 
   if (embedId) {

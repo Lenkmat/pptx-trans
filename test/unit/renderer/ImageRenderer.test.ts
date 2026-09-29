@@ -3676,3 +3676,70 @@ describe('renderImage', () => {
     });
   });
 });
+
+
+// ---------------------------------------------------------------------------
+// svgBlip extension (PowerPoint vector images)
+// ---------------------------------------------------------------------------
+describe('renderImage > svgBlip extension', () => {
+  const SVG_PIC_XML = (blipAttrs: string, withSvgExt: boolean) => `
+    <pic xmlns="http://schemas.openxmlformats.org/drawingml/2006/main"
+        xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+        xmlns:asvg="http://schemas.microsoft.com/office/drawing/2016/SVG/main">
+      <nvPicPr><cNvPr id="9" name="svg pic"/><nvPr/></nvPicPr>
+      <blipFill><blip ${blipAttrs}>${
+        withSvgExt
+          ? '<a:extLst xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip r:embed="rIdSvg"/></a:ext></a:extLst>'
+          : ''
+      }</blip></blipFill>
+      <spPr><xfrm><off x="0" y="0"/><ext cx="0" cy="0"/></xfrm></spPr>
+    </pic>
+  `;
+
+  function ctxWithSvgMedia(): RenderContext {
+    const ctx = createMockRenderContext();
+    ctx.slide.rels.set('rIdSvg', { type: 'image', target: 'ppt/media/image1.svg' });
+    ctx.presentation.media.set('ppt/media/image1.svg', new Uint8Array([0x3c, 0x73, 0x76, 0x67]));
+    return ctx;
+  }
+
+  it('renders an SVG image even when the blip has no raster fallback (svgBlip-only)', () => {
+    const ctx = ctxWithSvgMedia();
+    const node = createPicNode({
+      source: xmlNode(SVG_PIC_XML('', true)),
+      blipEmbed: undefined,
+    });
+
+    const el = renderImage(node, ctx);
+    const img = el.querySelector('img');
+
+    expect(img).not.toBeNull();
+    expect(el.textContent).not.toContain('No image data');
+  });
+
+  it('prefers the svgBlip vector reference over the raster fallback', () => {
+    const ctx = ctxWithSvgMedia();
+    // PNG rel exists but its media bytes are absent: rendering must succeed
+    // only if the vector svgBlip reference is preferred.
+    ctx.slide.rels.set('rIdPng', { type: 'image', target: 'ppt/media/image1.png' });
+
+    const node = createPicNode({
+      source: xmlNode(SVG_PIC_XML('r:embed="rIdPng"', true)),
+    });
+
+    const el = renderImage(node, ctx);
+    expect(el.querySelector('img')).not.toBeNull();
+    expect(el.textContent).not.toContain('Image not found');
+  });
+
+  it('keeps the raster fallback when no svgBlip extension is present', () => {
+    const ctx = createCtxWithMedia();
+    const node = createPicNode({
+      source: xmlNode(SVG_PIC_XML('r:embed="rId1"', false)),
+    });
+
+    const el = renderImage(node, ctx);
+    expect(el.querySelector('img')).not.toBeNull();
+    expect(el.textContent).not.toContain('Image not found');
+  });
+});

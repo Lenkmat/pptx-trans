@@ -5,13 +5,16 @@
 import { SafeXmlNode } from '../parser/XmlParser';
 import { RenderContext } from './RenderContext';
 import {
+  colorToCss,
   resolveColor,
   resolveFill,
   resolveGradientFill,
   resolveThemeBackgroundFillReference,
   getFocusedGradientStops,
+  gradientStopsHaveAlpha,
   type GradientFillData,
 } from './StyleResolver';
+import { getPreferredBlipEmbedId } from './ImageRenderer';
 import { hexToRgb } from '../utils/color';
 import { isExternalTargetMode, RelEntry } from '../parser/RelParser';
 import { findMediaByTarget, findMediaByTargetAsync, getOrCreateBlobUrl } from '../utils/media';
@@ -50,6 +53,10 @@ function applyBackgroundFillCss(container: HTMLElement, fillCss: string): void {
     fillCss.includes('repeating-')
   ) {
     container.style.background = fillCss;
+    // Semi-transparent gradient: composite on white so the slide stays opaque.
+    if (fillCss.includes('rgba(')) {
+      container.style.backgroundColor = '#FFFFFF';
+    }
   } else {
     container.style.backgroundColor = fillCss;
   }
@@ -102,6 +109,18 @@ function renderSvgGradientBackground(
 
   const defs = document.createElementNS(svgNs, 'defs');
   svg.appendChild(defs);
+
+  // A semi-transparent gradient must composite on white, matching how
+  // solidFill/bgRef backgrounds are handled — otherwise the container behind
+  // the slide (often dark) bleeds through the transparent stops.
+  if (gradientStopsHaveAlpha(gradientFillData.stops)) {
+    const baseRect = document.createElementNS(svgNs, 'rect');
+    baseRect.setAttribute('width', String(width));
+    baseRect.setAttribute('height', String(height));
+    baseRect.setAttribute('fill', '#FFFFFF');
+    svg.appendChild(baseRect);
+  }
+
   const gradId = `bg-grad-${++backgroundGradientIdCounter}`;
 
   if (gradientFillData.type === 'radial' && gradientFillData.pathType === 'rect') {
@@ -238,6 +257,13 @@ function tryRenderSvgGradientBackgroundData(
   container: HTMLElement,
 ): boolean {
   if (!gradientFillData?.pathType) return false;
+  // path="rect" is approximated by lighten-blending two linear gradients over an
+  // opaque black backdrop, which bakes stop alpha onto black (a transparent stop
+  // renders black instead of see-through). Use it only for opaque gradients;
+  // transparent ones fall back to the alpha-safe CSS radial approximation.
+  if (gradientFillData.pathType === 'rect' && gradientStopsHaveAlpha(gradientFillData.stops)) {
+    return false;
+  }
 
   renderSvgGradientBackground(
     container,
@@ -246,6 +272,120 @@ function tryRenderSvgGradientBackgroundData(
     ctx.presentation.height,
   );
   return true;
+}
+
+/**
+ * DOM-free resolution of the effective slide background fill
+ * (slide.background -> layout.background -> master.background).
+ *
+ * Used by shapes marked `useBgFill="1"` ("Use Slide Background Fill" in
+ * PowerPoint): such shapes must paint themselves with the slide background
+ * visible behind them, ignoring any stale fill serialized in their spPr.
+ */
+export interface SlideBackgroundFill {
+  kind: 'solid' | 'gradient' | 'pattern' | 'image' | 'none' | 'default';
+  /** CSS color/gradient/pattern; '' for image (resolved separately); 'transparent' for none. */
+  css: string;
+  gradientFillData: GradientFillData | null;
+  /** Image background blipFill node (inside bgPr) when kind === 'image'. */
+  blipFill: SafeXmlNode | null;
+  /** Relationship map used to resolve the background image rel id. */
+  rels: Map<string, RelEntry> | null;
+}
+
+export function resolveSlideBackgroundFill(ctx: RenderContext): SlideBackgroundFill {
+  let bgNode: SafeXmlNode | undefined;
+  let rels: Map<string, RelEntry>;
+  if (ctx.slide.background) {
+    bgNode = ctx.slide.background;
+    rels = ctx.slide.rels;
+  } else if (ctx.layout.background) {
+    bgNode = ctx.layout.background;
+    rels = ctx.layout.rels;
+  } else if (ctx.master.background) {
+    bgNode = ctx.master.background;
+    rels = ctx.master.rels;
+  } else {
+    return { kind: 'default', css: '#FFFFFF', gradientFillData: null, blipFill: null, rels: null };
+  }
+
+  if (!bgNode) {
+    return { kind: 'default', css: '#FFFFFF', gradientFillData: null, blipFill: null, rels };
+  }
+
+  const bgPr = bgNode.child('bgPr');
+  if (bgPr.exists()) {
+    const solidFill = bgPr.child('solidFill');
+    if (solidFill.exists()) {
+      const { color, alpha } = resolveColor(solidFill, ctx);
+      return {
+        kind: 'solid',
+        css: colorToCss(color, alpha),
+        gradientFillData: null,
+        blipFill: null,
+        rels,
+      };
+    }
+    const gradFill = bgPr.child('gradFill');
+    if (gradFill.exists()) {
+      return {
+        kind: 'gradient',
+        css: resolveFill(bgPr, ctx),
+        gradientFillData: resolveGradientFill(bgPr, ctx),
+        blipFill: null,
+        rels,
+      };
+    }
+    const pattFill = bgPr.child('pattFill');
+    if (pattFill.exists()) {
+      return {
+        kind: 'pattern',
+        css: resolveFill(bgPr, ctx),
+        gradientFillData: null,
+        blipFill: null,
+        rels,
+      };
+    }
+    const blipFill = bgPr.child('blipFill');
+    if (blipFill.exists()) {
+      return { kind: 'image', css: '', gradientFillData: null, blipFill, rels };
+    }
+    if (bgPr.child('noFill').exists()) {
+      return { kind: 'none', css: 'transparent', gradientFillData: null, blipFill: null, rels };
+    }
+    return { kind: 'default', css: '#FFFFFF', gradientFillData: null, blipFill: null, rels };
+  }
+
+  const bgRef = bgNode.child('bgRef');
+  if (bgRef.exists()) {
+    const idx = bgRef.numAttr('idx') ?? 0;
+    const hasThemeFill =
+      (idx >= 1001 && idx - 1000 <= (ctx.theme.bgFillStyles?.length ?? 0)) ||
+      (idx > 0 && idx <= (ctx.theme.fillStyles?.length ?? 0));
+    if (hasThemeFill) {
+      const { fillCss, gradientFillData } = resolveThemeBackgroundFillReference(bgRef, ctx);
+      return {
+        kind: gradientFillData ? 'gradient' : 'solid',
+        css: fillCss,
+        gradientFillData,
+        blipFill: null,
+        rels,
+      };
+    }
+    const { color, alpha } = resolveColor(bgRef, ctx);
+    if (color && color !== '#000000') {
+      return {
+        kind: 'solid',
+        css: colorToCss(color, alpha),
+        gradientFillData: null,
+        blipFill: null,
+        rels,
+      };
+    }
+    return { kind: 'default', css: '#FFFFFF', gradientFillData: null, blipFill: null, rels };
+  }
+
+  return { kind: 'default', css: '#FFFFFF', gradientFillData: null, blipFill: null, rels };
 }
 
 /**
@@ -327,6 +467,11 @@ function renderBgPr(
     const css = resolveFill(bgPr, ctx);
     if (css) {
       container.style.background = css;
+      // Semi-transparent gradient: composite on white like solidFill does, so the
+      // slide never becomes see-through. Set after the shorthand (which resets it).
+      if (css.includes('rgba(')) {
+        container.style.backgroundColor = '#FFFFFF';
+      }
     }
     return;
   }
@@ -401,7 +546,7 @@ function renderBlipBackground(
   rels?: Map<string, RelEntry>,
 ): void {
   const blip = blipFill.child('blip');
-  const embedId = blip.attr('embed') ?? blip.attr('r:embed');
+  const embedId = getPreferredBlipEmbedId(blip);
   const linkId = blip.attr('link') ?? blip.attr('r:link');
   const relId = embedId ?? linkId;
 

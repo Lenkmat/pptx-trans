@@ -33,6 +33,27 @@ export type {
   SerializedNode,
 } from './export/serializePresentation';
 
+// Standalone HTML file export
+export {
+  buildHtmlFileName,
+  buildStandaloneHtmlDocument,
+  buildStandaloneHtmlParts,
+  exportAndSavePresentationToHtml,
+  exportPresentationToHtml,
+  formatTimestamp,
+  formatSlideHtml,
+  HtmlExportError,
+  sanitizeFileBaseName,
+  saveHtmlFile,
+  saveTextFile,
+} from './export/htmlExporter';
+export type {
+  HtmlExportErrorCode,
+  HtmlExportOptions,
+  HtmlExportResult,
+  SlideHtmlFragment,
+} from './export/htmlExporter';
+
 // Model-level text search
 export { buildTextIndex, searchPresentation, searchText } from './search/TextSearch';
 export type {

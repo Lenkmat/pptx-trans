@@ -1,36 +1,84 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PPTX Renderer — Live Demo</title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>"
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <title>PPTX Renderer — 在线演示</title>
+    <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+    <script>
+      (function () {
+        var theme = 'dark';
+        try {
+          theme = localStorage.getItem('pptx_demo_theme') || 'dark';
+        } catch (e) {}
+        if (theme !== 'light') document.documentElement.classList.add('dark');
+      })();
+    </script>
     <style>
       :root {
-        --bg-base: #0b0b14;
-        --bg-surface: #111122;
-        --bg-raised: #171730;
-        --bg-overlay: #1c1c3a;
-        --border: rgba(99, 102, 241, 0.15);
-        --border-strong: rgba(99, 102, 241, 0.3);
-        --accent: #e94560;
-        --accent-glow: rgba(233, 69, 96, 0.15);
-        --blue: #6c8cff;
-        --blue-dim: rgba(108, 140, 255, 0.12);
-        --text: #d4d4e4;
-        --text-dim: #8a8aa6;
-        --text-muted: #6e6e88;
+        color-scheme: light;
+        --bg-base: #f5f5f7;
+        --bg-surface: rgba(255, 255, 255, 0.72);
+        --bg-raised: #ffffff;
+        --bg-overlay: rgba(245, 245, 247, 0.85);
+        --border: rgba(0, 0, 0, 0.1);
+        --border-strong: rgba(0, 0, 0, 0.18);
+        --accent: #1456f0;
+        --accent-hover: #3b7af8;
+        --accent-glow: rgba(20, 86, 240, 0.08);
+        --blue: #1456f0;
+        --blue-dim: rgba(20, 86, 240, 0.08);
+        --text: #1d1d1f;
+        --text-dim: #6e6e73;
+        --text-muted: #aeaeb2;
+        --danger: #ef4444;
+        --danger-soft: rgba(239, 68, 68, 0.08);
+        --chip-bg: rgba(0, 0, 0, 0.04);
+        --btn2-bg: rgba(255, 255, 255, 0.8);
+        --btn2-bg-hover: rgba(255, 255, 255, 1);
+        --input-bg: rgba(255, 255, 255, 0.85);
+        --focus-border: #1456f0;
+        --focus-ring: rgba(20, 86, 240, 0.35);
+        --ghost-hover: rgba(0, 0, 0, 0.05);
+        --header-bg: rgba(255, 255, 255, 0.86);
+        --header-border: rgba(240, 241, 244, 0.9);
+        --shadow-soft: 0 2px 20px rgba(0, 0, 0, 0.03);
+        --shadow-float: 0 20px 60px rgba(0, 0, 0, 0.08);
         --radius: 8px;
-        --font: 'Outfit', -apple-system, BlinkMacSystemFont, 'Noto Sans SC', sans-serif;
+        --radius-card: 16px;
+        --font: 'MiSans', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+        --font-mono: 'JetBrains Mono', SFMono-Regular, Consolas, monospace;
+      }
+
+      html.dark {
+        color-scheme: dark;
+        --bg-base: #04070e;
+        --bg-surface: rgba(11, 18, 32, 0.72);
+        --bg-raised: #0d1424;
+        --bg-overlay: rgba(4, 7, 14, 0.85);
+        --border: rgba(255, 255, 255, 0.12);
+        --border-strong: rgba(255, 255, 255, 0.28);
+        --accent: #1456f0;
+        --accent-hover: #3b7af8;
+        --accent-glow: rgba(59, 122, 248, 0.16);
+        --blue: #3b7af8;
+        --blue-dim: rgba(59, 122, 248, 0.16);
+        --text: #f5f5f7;
+        --text-dim: #98989d;
+        --text-muted: #6e6e73;
+        --danger: #f87171;
+        --danger-soft: rgba(248, 113, 113, 0.12);
+        --chip-bg: rgba(255, 255, 255, 0.08);
+        --btn2-bg: rgba(14, 20, 36, 0.7);
+        --btn2-bg-hover: #1b2540;
+        --input-bg: rgba(12, 18, 32, 0.8);
+        --focus-border: #3b7af8;
+        --focus-ring: rgba(59, 122, 248, 0.35);
+        --ghost-hover: rgba(255, 255, 255, 0.08);
+        --header-bg: rgba(8, 13, 24, 0.86);
+        --header-border: rgba(255, 255, 255, 0.14);
+        --shadow-soft: 0 20px 60px rgba(0, 0, 0, 0.6);
+        --shadow-float: 0 20px 60px rgba(0, 0, 0, 0.6);
       }
 
       * {
@@ -47,47 +95,113 @@
         min-height: 100vh;
         display: flex;
         flex-direction: column;
+        transition:
+          background-color 0.3s ease,
+          color 0.3s ease;
+      }
+
+      html.dark body {
+        background:
+          radial-gradient(120% 60% at 50% 115%, rgba(20, 86, 240, 0.1), transparent 65%),
+          linear-gradient(180deg, #04070e 0%, #060b16 45%, #0a1426 100%);
+        background-attachment: fixed;
       }
 
       /* ── Header ── */
       .top-bar {
-        background: var(--bg-surface);
-        border-bottom: 1px solid var(--border);
-        padding: 14px 28px;
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        height: 56px;
+        padding: 0 20px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 16px;
+        background: var(--header-bg);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border-bottom: 1px solid var(--header-border);
+        transition:
+          background-color 0.3s ease,
+          border-color 0.3s ease;
       }
       .top-bar-left {
         display: flex;
         align-items: center;
-        gap: 14px;
+        gap: 12px;
+        min-width: 0;
+      }
+      .brand-logo {
+        height: 28px;
+        width: auto;
+        display: block;
       }
       .top-bar h1 {
-        font-size: 17px;
-        font-weight: 700;
-        letter-spacing: 0;
-        color: var(--accent);
-      }
-      .badge {
-        font-size: 10px;
-        font-weight: 600;
-        background: var(--blue-dim);
-        color: var(--blue);
-        padding: 3px 9px;
-        border-radius: 20px;
-        letter-spacing: 0.03em;
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        color: var(--text);
+        white-space: nowrap;
       }
       .version-badge-link {
+        font-family: var(--font-mono);
         font-size: 11px;
-        font-weight: 600;
-        color: #4ade80;
+        font-weight: 500;
+        color: var(--text-dim);
         text-decoration: none;
-        letter-spacing: 0.02em;
+        letter-spacing: 0;
+        padding: 4px 12px;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        transition: all 0.2s ease;
+        white-space: nowrap;
       }
       .version-badge-link:hover {
-        color: #86efac;
+        color: var(--text);
+        background: var(--ghost-hover);
+      }
+      .top-bar-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .theme-toggle {
+        width: 34px;
+        height: 34px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: none;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text-dim);
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      .theme-toggle:hover {
+        color: var(--text);
+        background: var(--ghost-hover);
+      }
+      .theme-toggle:focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+      .theme-toggle svg {
+        width: 18px;
+        height: 18px;
+      }
+      .theme-toggle .icon-sun {
+        display: none;
+      }
+      .theme-toggle .icon-moon {
+        display: block;
+      }
+      html.dark .theme-toggle .icon-sun {
+        display: block;
+      }
+      html.dark .theme-toggle .icon-moon {
+        display: none;
       }
       .github-link {
         color: var(--text-dim);
@@ -98,14 +212,13 @@
         align-items: center;
         gap: 7px;
         padding: 6px 14px;
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
+        border: 1px solid transparent;
+        border-radius: 999px;
         transition: all 0.2s ease;
       }
       .github-link:hover {
         color: var(--text);
-        background: var(--bg-raised);
-        border-color: var(--border-strong);
+        background: var(--ghost-hover);
       }
       .github-link:focus-visible {
         outline: 2px solid var(--blue);
@@ -117,31 +230,95 @@
         fill: currentColor;
       }
 
+      /* ── Export button (primary action) ── */
+      .export-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 34px;
+        padding: 0 16px;
+        border: 1px solid var(--accent);
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        font-family: var(--font);
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+          background 0.2s ease,
+          border-color 0.2s ease,
+          color 0.2s ease,
+          transform 0.2s ease,
+          opacity 0.2s ease;
+      }
+      .export-btn svg {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 auto;
+      }
+      .export-btn:hover:not(:disabled) {
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
+      }
+      .export-btn:focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+      .export-btn:active:not(:disabled) {
+        transform: scale(0.98);
+      }
+      .export-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .export-btn.busy {
+        cursor: progress;
+      }
+      .export-btn.busy svg {
+        animation: export-bob 1s ease-in-out infinite;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .export-btn.busy svg {
+          animation: none;
+        }
+      }
+      @keyframes export-bob {
+        0%,
+        100% {
+          transform: translateY(0);
+        }
+        50% {
+          transform: translateY(2px);
+        }
+      }
+
       /* ── Toolbar ── */
       .toolbar {
         background: var(--bg-surface);
-        border-bottom: 1px solid var(--border);
-        padding: 10px 28px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-card);
+        box-shadow: var(--shadow-soft);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        padding: 10px 20px;
+        width: min(1480px, 100% - 32px);
+        margin: 12px auto 0;
         display: flex;
         align-items: center;
         gap: 12px;
         position: sticky;
-        top: 0;
-        z-index: 100;
+        top: 64px;
+        z-index: 30;
         flex-wrap: wrap;
-      }
-      @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-        .toolbar {
-          background: linear-gradient(180deg, var(--bg-surface) 0%, rgba(17, 17, 34, 0.85) 100%);
-          backdrop-filter: blur(12px);
-          -webkit-backdrop-filter: blur(12px);
-        }
       }
 
       .upload-area {
         border: 1.5px dashed var(--border-strong);
-        border-radius: var(--radius);
-        padding: 8px 18px;
+        border-radius: 999px;
+        padding: 7px 18px;
         cursor: pointer;
         font-size: 13px;
         font-weight: 500;
@@ -156,7 +333,6 @@
         border-color: var(--accent);
         color: var(--text);
         background: var(--accent-glow);
-        box-shadow: 0 0 20px var(--accent-glow);
       }
       .upload-area:focus-visible {
         outline: 2px solid var(--accent);
@@ -169,17 +345,17 @@
         display: none;
       }
       .upload-icon {
-        opacity: 0.5;
+        opacity: 0.6;
         font-size: 15px;
       }
       .shortcut-hint {
+        font-family: var(--font-mono);
         font-size: 10px;
         font-weight: 600;
         color: var(--text-muted);
-        background: rgba(255, 255, 255, 0.04);
+        background: var(--chip-bg);
         padding: 2px 6px;
         border-radius: 4px;
-        border: 1px solid rgba(255, 255, 255, 0.06);
         letter-spacing: 0.02em;
       }
 
@@ -198,11 +374,11 @@
       }
 
       .sample-btn {
-        background: var(--bg-raised);
-        color: var(--blue);
+        background: var(--btn2-bg);
+        color: var(--text);
         border: 1px solid var(--border);
-        padding: 6px 14px;
-        border-radius: var(--radius);
+        padding: 6px 16px;
+        border-radius: 999px;
         cursor: pointer;
         font-family: var(--font);
         font-size: 12px;
@@ -210,9 +386,9 @@
         transition: all 0.2s ease;
       }
       .sample-btn:hover {
-        background: var(--blue-dim);
-        border-color: var(--blue);
-        color: #fff;
+        background: var(--btn2-bg-hover);
+        border-color: var(--border-strong);
+        color: var(--text);
       }
       .sample-btn:focus-visible {
         outline: 2px solid var(--blue);
@@ -229,9 +405,9 @@
       .clear-btn {
         background: transparent;
         color: var(--text-muted);
-        border: 1px solid var(--border);
-        padding: 6px 12px;
-        border-radius: var(--radius);
+        border: 1px solid transparent;
+        padding: 6px 14px;
+        border-radius: 999px;
         cursor: pointer;
         font-family: var(--font);
         font-size: 12px;
@@ -240,12 +416,11 @@
         display: none;
       }
       .clear-btn:hover {
-        color: var(--accent);
-        border-color: var(--accent);
-        background: var(--accent-glow);
+        color: var(--danger);
+        background: var(--danger-soft);
       }
       .clear-btn:focus-visible {
-        outline: 2px solid var(--accent);
+        outline: 2px solid var(--danger);
         outline-offset: 2px;
       }
       .clear-btn:active {
@@ -269,6 +444,7 @@
         align-items: center;
         gap: 5px;
         white-space: nowrap;
+        font-variant-numeric: tabular-nums;
       }
       .stat-item .value {
         color: var(--text);
@@ -282,13 +458,20 @@
 
       /* ── Error ── */
       .error-banner {
-        background: var(--accent-glow);
-        color: var(--accent);
+        background: var(--danger-soft);
+        color: var(--danger);
         padding: 10px 28px;
         font-size: 13px;
         font-weight: 500;
         display: none;
         border-bottom: 1px solid var(--border);
+      }
+      .error-banner.success {
+        background: rgba(34, 197, 94, 0.12);
+        color: #15803d;
+      }
+      html.dark .error-banner.success {
+        color: #4ade80;
       }
 
       /* ── Container ── */
@@ -297,19 +480,24 @@
         align-items: flex-start;
         gap: 18px;
         width: 100%;
-        max-width: 1480px;
+        max-width: 1512px;
         margin: 0 auto;
+        padding: 18px 16px 0;
         flex: 1;
       }
       .side-panel {
         position: sticky;
-        top: 78px;
+        top: 132px;
         width: 188px;
-        max-height: calc(100vh - 94px);
+        max-height: calc(100vh - 148px);
         padding: 16px;
         overflow: hidden;
-        border-right: 1px solid var(--border);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-card);
         background: var(--bg-surface);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        box-shadow: var(--shadow-soft);
         flex: 0 0 auto;
       }
       .panel-title,
@@ -336,15 +524,22 @@
         min-width: 0;
         border: 1px solid var(--border);
         border-radius: var(--radius);
-        background: var(--bg-raised);
+        background: var(--input-bg);
         color: var(--text);
         padding: 9px 10px;
         font-family: var(--font);
         font-size: 13px;
+        outline: none;
+        transition:
+          border-color 0.2s ease,
+          box-shadow 0.2s ease;
+      }
+      .search-box input::placeholder {
+        color: var(--text-muted);
       }
       .search-box input:focus {
-        outline: 2px solid var(--blue);
-        outline-offset: 1px;
+        border-color: var(--focus-border);
+        box-shadow: 0 0 0 3px var(--focus-ring);
       }
       .search-box input:disabled {
         opacity: 0.55;
@@ -362,7 +557,7 @@
         justify-content: center;
         border: 1px solid var(--border);
         border-radius: var(--radius);
-        background: var(--bg-raised);
+        background: var(--input-bg);
         color: var(--text);
         cursor: pointer;
         font-size: 12px;
@@ -371,7 +566,7 @@
       }
       .search-match-case-toggle input:checked + span {
         border-color: var(--accent);
-        background: var(--accent-glow);
+        background: var(--accent);
         color: #fff;
       }
       .search-match-case-toggle input:focus-visible + span {
@@ -393,7 +588,7 @@
         height: 28px;
         border: 1px solid var(--border);
         border-radius: var(--radius);
-        background: var(--bg-raised);
+        background: var(--input-bg);
         color: var(--text);
         cursor: pointer;
         font-family: var(--font);
@@ -432,7 +627,7 @@
       .search-result {
         border: 1px solid var(--border);
         border-radius: var(--radius);
-        background: var(--bg-raised);
+        background: var(--input-bg);
         color: var(--text);
         padding: 8px;
         font-family: var(--font);
@@ -456,11 +651,11 @@
       .search-result mark {
         border-radius: 3px;
         background: rgba(255, 214, 102, 0.95);
-        color: var(--bg-base);
+        color: #1d1d1f;
         padding: 0 2px;
       }
       .thumbnail-list {
-        max-height: calc(100vh - 360px);
+        max-height: calc(100vh - 400px);
         min-height: 220px;
         overflow: auto;
         display: flex;
@@ -469,6 +664,22 @@
         gap: 10px;
         padding-right: 4px;
         margin-top: 10px;
+        scrollbar-width: thin;
+        scrollbar-color: var(--border) transparent;
+      }
+      .search-results {
+        scrollbar-width: thin;
+        scrollbar-color: var(--border) transparent;
+      }
+      .thumbnail-list::-webkit-scrollbar,
+      .search-results::-webkit-scrollbar {
+        width: 4px;
+        height: 4px;
+      }
+      .thumbnail-list::-webkit-scrollbar-thumb,
+      .search-results::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 4px;
       }
       .thumbnail-item {
         width: 112px;
@@ -483,6 +694,9 @@
         font-family: var(--font);
         text-align: left;
         cursor: pointer;
+        transition:
+          border-color 0.2s ease,
+          box-shadow 0.2s ease;
       }
       .thumbnail-item:hover {
         border-color: var(--accent);
@@ -512,7 +726,7 @@
         border: 3px solid rgba(255, 214, 102, 0.95);
         border-radius: 6px;
         background: rgba(255, 214, 102, 0.16);
-        box-shadow: 0 0 0 2px rgba(11, 11, 20, 0.5);
+        box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5);
       }
       .thumbnail-placeholder {
         width: 100%;
@@ -534,7 +748,7 @@
 
       /* ── Empty State ── */
       .empty-state {
-        min-height: calc(100vh - 220px);
+        min-height: calc(100vh - 300px);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -553,26 +767,24 @@
         width: 100%;
         aspect-ratio: 16 / 10;
         overflow: hidden;
-        border: 1px solid rgba(255, 255, 255, 0.16);
-        border-radius: 8px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
         background: #f8fafc;
-        box-shadow:
-          0 28px 70px rgba(0, 0, 0, 0.34),
-          0 0 0 1px rgba(255, 255, 255, 0.04);
+        box-shadow: var(--shadow-float);
       }
       .empty-slide-preview::before {
         content: '';
         position: absolute;
         inset: 0;
         background:
-          linear-gradient(90deg, #1b1b34 0 23%, transparent 23%),
-          linear-gradient(180deg, rgba(108, 140, 255, 0.18), rgba(233, 69, 96, 0.06));
+          linear-gradient(90deg, #eceff4 0 23%, transparent 23%),
+          linear-gradient(180deg, rgba(20, 86, 240, 0.08), rgba(20, 86, 240, 0.02));
       }
       .empty-slide-preview::after {
         content: '';
         position: absolute;
         inset: 16px;
-        border: 1px solid rgba(11, 11, 20, 0.08);
+        border: 1px solid rgba(0, 0, 0, 0.06);
         border-radius: 6px;
       }
       .empty-slide-kicker,
@@ -589,19 +801,19 @@
         top: 13%;
         width: 10%;
         height: 4%;
-        background: rgba(233, 69, 96, 0.82);
+        background: rgba(20, 86, 240, 0.85);
       }
       .empty-slide-title {
         left: 31%;
         top: 20%;
         width: 34%;
         height: 7%;
-        background: #22243a;
+        background: #1d1d1f;
       }
       .empty-slide-line {
         left: 31%;
         height: 3%;
-        background: #a9b2c9;
+        background: #d2d2d7;
       }
       .empty-slide-line.short {
         top: 34%;
@@ -621,13 +833,13 @@
         gap: 8px;
         padding: 0 18px;
         border-radius: 6px;
-        background: rgba(17, 17, 34, 0.06);
+        background: rgba(0, 0, 0, 0.05);
       }
       .empty-slide-chart span {
         width: 14%;
         border-radius: 999px 999px 4px 4px;
-        background: linear-gradient(180deg, #6c8cff, #e94560);
-        opacity: 0.88;
+        background: linear-gradient(180deg, #3b7af8, #1456f0);
+        opacity: 0.9;
       }
       .empty-slide-chart span:nth-child(1) {
         height: 44%;
@@ -645,8 +857,8 @@
         left: 8%;
         width: 12%;
         height: 13%;
-        background: rgba(255, 255, 255, 0.14);
-        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.9);
+        border: 1px solid rgba(0, 0, 0, 0.08);
       }
       .empty-slide-thumb.one {
         top: 28%;
@@ -670,10 +882,10 @@
       }
       .empty-state h2 {
         font-size: 28px;
-        font-weight: 600;
+        font-weight: 700;
         color: var(--text);
         margin-bottom: 12px;
-        letter-spacing: 0;
+        letter-spacing: -0.01em;
         line-height: 1.15;
       }
       .empty-state p {
@@ -691,9 +903,9 @@
       }
       .empty-action-btn {
         min-height: 38px;
-        border-radius: var(--radius);
+        border-radius: 999px;
         border: 1px solid var(--border);
-        padding: 8px 14px;
+        padding: 8px 20px;
         cursor: pointer;
         font-family: var(--font);
         font-size: 13px;
@@ -710,19 +922,20 @@
         color: #fff;
       }
       .empty-action-btn.secondary {
-        background: var(--bg-raised);
+        background: var(--btn2-bg);
         color: var(--blue);
       }
       .empty-action-btn:hover {
         transform: translateY(-1px);
       }
       .empty-action-btn.primary:hover {
-        background: #ff536d;
+        background: var(--accent-hover);
+        border-color: var(--accent-hover);
       }
       .empty-action-btn.secondary:hover {
-        border-color: var(--blue);
-        background: var(--blue-dim);
-        color: #fff;
+        border-color: var(--border-strong);
+        background: var(--btn2-bg-hover);
+        color: var(--blue);
       }
       .empty-action-btn:focus-visible {
         outline: 2px solid var(--blue);
@@ -741,10 +954,10 @@
         align-items: center;
         gap: 7px;
         min-height: 34px;
-        padding: 6px 10px 6px 7px;
+        padding: 6px 12px 6px 7px;
         border: 1px solid var(--border);
-        border-radius: 8px;
-        background: rgba(255, 255, 255, 0.025);
+        border-radius: 999px;
+        background: var(--chip-bg);
         font-size: 12px;
         font-weight: 600;
         color: var(--text-dim);
@@ -756,8 +969,8 @@
       .empty-feature-icon {
         width: 24px;
         height: 22px;
-        border-radius: 5px;
-        background: var(--bg-raised);
+        border-radius: 6px;
+        background: var(--blue-dim);
         color: var(--blue);
         display: flex;
         align-items: center;
@@ -769,10 +982,10 @@
       .empty-feature:hover {
         color: var(--text);
         border-color: var(--border-strong);
-        background: rgba(255, 255, 255, 0.04);
+        background: var(--ghost-hover);
       }
       .empty-feature:hover .empty-feature-icon {
-        color: var(--accent);
+        color: var(--accent-hover);
       }
 
       /* ── Loading ── */
@@ -820,7 +1033,7 @@
         display: none;
         position: fixed;
         inset: 0;
-        background: rgba(11, 11, 20, 0.88);
+        background: var(--bg-overlay);
         backdrop-filter: blur(8px);
         z-index: 999;
         align-items: center;
@@ -836,7 +1049,8 @@
         width: 80px;
         height: 80px;
         border-radius: 50%;
-        border: 3px dashed var(--accent);
+        border: 3px dashed var(--blue);
+        color: var(--blue);
         display: flex;
         align-items: center;
         justify-content: center;
@@ -860,29 +1074,85 @@
         }
       }
       .drop-overlay span {
-        color: var(--accent);
+        color: var(--blue);
         font-size: 16px;
         font-weight: 600;
         letter-spacing: 0;
       }
 
       /* ── Footer ── */
-      .footer {
-        text-align: center;
-        padding: 24px 28px 20px;
-        color: var(--text-muted);
-        font-size: 12px;
-        border-top: 1px solid var(--border);
+      .site-footer {
+        background: #0d0d0d;
+        border-top: 1px solid rgba(255, 255, 255, 0.04);
         margin-top: auto;
+        color: rgba(255, 255, 255, 0.45);
+      }
+      .footer-inner {
+        max-width: 1480px;
+        margin: 0 auto;
+        padding: 40px 28px 0;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 32px;
+        flex-wrap: wrap;
+      }
+      .footer-brand {
+        display: flex;
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .footer-logo {
+        width: 24px;
+        height: 24px;
+        flex: 0 0 auto;
+        margin-top: 2px;
+      }
+      .footer-name {
+        font-size: 16px;
+        font-weight: 600;
+        color: #ffffff;
+        line-height: 24px;
+      }
+      .footer-desc {
+        margin-top: 8px;
+        max-width: 420px;
+        font-size: 13px;
         line-height: 1.7;
+        color: rgba(255, 255, 255, 0.45);
       }
-      .footer a {
-        color: var(--blue);
+      .footer-links {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        flex-wrap: wrap;
+        padding-top: 4px;
+      }
+      .footer-links a {
+        color: rgba(255, 255, 255, 0.5);
         text-decoration: none;
-        font-weight: 500;
+        font-size: 13px;
+        transition: color 0.2s ease;
       }
-      .footer a:hover {
-        text-decoration: underline;
+      .footer-links a:hover {
+        color: #ffffff;
+      }
+      .footer-bottom {
+        border-top: 1px solid rgba(255, 255, 255, 0.06);
+        margin-top: 32px;
+        padding: 20px 28px 24px;
+        text-align: center;
+        font-size: 12px;
+        color: rgba(255, 255, 255, 0.25);
+      }
+      @media (max-width: 768px) {
+        .footer-inner {
+          flex-direction: column;
+          gap: 24px;
+        }
+        .footer-links {
+          padding-top: 0;
+        }
       }
 
       /* ── Content fade-in ── */
@@ -908,16 +1178,18 @@
       /* ── Mobile ── */
       @media (max-width: 640px) {
         .top-bar {
-          padding: 12px 16px;
+          padding: 0 12px;
         }
         .toolbar {
-          padding: 8px 16px;
+          width: calc(100% - 20px);
+          padding: 8px 12px;
           gap: 8px;
+          top: 62px;
         }
         .upload-area {
           width: 100%;
           justify-content: center;
-          padding: 12px;
+          padding: 10px;
         }
         .stats {
           width: 100%;
@@ -927,14 +1199,13 @@
         }
         .workspace {
           display: block;
+          padding: 12px 10px 0;
         }
         .side-panel {
           position: relative;
           top: auto;
           width: auto;
           max-height: none;
-          border-right: 0;
-          border-bottom: 1px solid var(--border);
         }
         .thumbnail-list {
           max-height: none;
@@ -949,8 +1220,15 @@
         #pptx-container {
           padding: 14px;
         }
+        .github-link {
+          padding: 6px 10px;
+        }
         .github-link span {
           display: none;
+        }
+        .export-btn {
+          padding: 0 12px;
+          font-size: 12px;
         }
         .empty-state {
           min-height: auto;
@@ -983,45 +1261,104 @@
     </style>
   </head>
   <body>
-    <div class="top-bar">
+    <header class="top-bar">
       <div class="top-bar-left">
+        <img class="brand-logo" src="./logo.svg" alt="Rivulet Lab" />
         <h1>PPTX Renderer</h1>
         <a
           class="version-badge-link"
           href="https://www.npmjs.com/package/@aiden0z/pptx-renderer"
           target="_blank"
           rel="noopener"
-          title="View on npm"
+          title="在 npm 上查看"
           id="version-badge"
-          >Version —</a
+          >版本 —</a
         >
       </div>
-      <a
-        class="github-link"
-        href="https://github.com/aiden0z/pptx-renderer"
-        target="_blank"
-        rel="noopener"
-      >
-        <svg viewBox="0 0 16 16">
-          <path
-            d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
-          />
-        </svg>
-        <span>GitHub</span>
-      </a>
-    </div>
+      <div class="top-bar-actions">
+        <button
+          class="export-btn"
+          id="export-html-btn"
+          type="button"
+          title="将转换后的幻灯片导出为单个 HTML 文件"
+          disabled
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3v11" />
+            <path d="M7 10l5 5 5-5" />
+            <path d="M5 21h14" />
+          </svg>
+          <span class="export-btn-label">导出 HTML</span>
+        </button>
+        <button
+          class="theme-toggle"
+          id="theme-toggle"
+          type="button"
+          aria-label="切换颜色主题"
+          title="切换主题"
+        >
+          <svg
+            class="icon-sun"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path
+              d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32 1.41-1.41"
+            />
+          </svg>
+          <svg
+            class="icon-moon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+        <a
+          class="github-link"
+          href="https://github.com/aiden0z/pptx-renderer"
+          target="_blank"
+          rel="noopener"
+        >
+          <svg viewBox="0 0 16 16">
+            <path
+              d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
+            />
+          </svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </header>
 
     <div class="toolbar">
       <label class="upload-area" id="upload-area">
         <span class="upload-icon">&#8682;</span>
-        Upload .pptx
+        上传文件
         <span class="shortcut-hint" id="shortcut-hint"></span>
-        <input type="file" id="file-input" accept=".pptx" />
+        <input type="file" id="file-input" accept=".pptx,.ppsx,.pptm,.ppsm,.potx" />
       </label>
       <span class="divider"></span>
-      <span class="sample-label">Try</span>
-      <button class="sample-btn" data-file="samples/chart-and-complex.pptx">Charts & Shapes</button>
-      <button class="clear-btn" id="clear-btn">Clear</button>
+      <span class="sample-label">试用</span>
+      <button class="sample-btn" data-file="samples/chart-and-complex.pptx">图表与图形</button>
+      <button class="clear-btn" id="clear-btn">清空</button>
       <div class="stats" id="stats">
         <span id="file-name" class="stat-item"></span>
         <span id="stat-sep-1" class="stat-sep" style="display: none">/</span>
@@ -1037,29 +1374,29 @@
 
     <div class="drop-overlay" id="drop-overlay">
       <div class="drop-overlay-ring">&#8682;</div>
-      <span>Drop .pptx file</span>
+      <span>拖入 PPT 文件</span>
     </div>
 
     <div class="workspace">
       <aside class="side-panel">
         <div class="search-box">
-          <label class="panel-title" for="search-input">Search</label>
+          <label class="panel-title" for="search-input">搜索</label>
           <div class="search-query-row">
-            <input id="search-input" type="search" placeholder="Find text in slides" disabled />
-            <label class="search-match-case-toggle" title="Match case">
+            <input id="search-input" type="search" placeholder="搜索幻灯片中的文本" disabled />
+            <label class="search-match-case-toggle" title="区分大小写">
               <input id="search-match-case" type="checkbox" disabled />
               <span>Aa</span>
             </label>
           </div>
-          <div class="search-summary" id="search-summary">No deck loaded</div>
+          <div class="search-summary" id="search-summary">未加载演示文稿</div>
           <div class="search-controls">
-            <button id="search-prev" type="button" title="Previous result" disabled>&#8593;</button>
+            <button id="search-prev" type="button" title="上一个结果" disabled>&#8593;</button>
             <span class="search-position" id="search-position">0 / 0</span>
-            <button id="search-next" type="button" title="Next result" disabled>&#8595;</button>
+            <button id="search-next" type="button" title="下一个结果" disabled>&#8595;</button>
           </div>
         </div>
         <div class="search-results" id="search-results"></div>
-        <div class="panel-title">Thumbnails</div>
+        <div class="panel-title">缩略图</div>
         <div class="thumbnail-list" id="thumbnail-list"></div>
       </aside>
 
@@ -1082,32 +1419,27 @@
               </div>
             </div>
             <div class="empty-copy">
-              <div class="empty-kicker">Browser renderer</div>
-              <h2>Open a deck or launch the sample</h2>
-              <p>
-                Inspect slides, search text, and browse thumbnails directly in the browser. Files
-                stay local.
-              </p>
+              <div class="empty-kicker">浏览器渲染引擎</div>
+              <h2>打开演示文稿或载入示例</h2>
+              <p>在浏览器中直接查看幻灯片、搜索文本、浏览缩略图。文件仅在本机处理，不会上传。</p>
               <div class="empty-actions">
                 <button class="empty-action-btn primary" id="empty-upload-btn" type="button">
-                  Upload PPTX
+                  上传文件
                 </button>
                 <button class="empty-action-btn secondary" id="empty-sample-btn" type="button">
-                  Open sample
+                  打开示例
                 </button>
               </div>
               <div class="empty-features">
+                <div class="empty-feature"><span class="empty-feature-icon">&#9638;</span>图形</div>
                 <div class="empty-feature">
-                  <span class="empty-feature-icon">&#9638;</span>Shapes
+                  <span class="empty-feature-icon">&#128200;</span>图表
                 </div>
                 <div class="empty-feature">
-                  <span class="empty-feature-icon">&#128200;</span>Charts
+                  <span class="empty-feature-icon">&#128196;</span>表格
                 </div>
                 <div class="empty-feature">
-                  <span class="empty-feature-icon">&#128196;</span>Tables
-                </div>
-                <div class="empty-feature">
-                  <span class="empty-feature-icon">&#127912;</span>Themes
+                  <span class="empty-feature-icon">&#127912;</span>主题
                 </div>
               </div>
             </div>
@@ -1116,15 +1448,49 @@
       </div>
     </div>
 
-    <div class="footer">
-      <a href="https://github.com/aiden0z/pptx-renderer">@aiden0z/pptx-renderer</a>
-      &mdash; TypeScript library that parses and renders PPTX as HTML/SVG.
-      <br />
-      Apache-2.0 License
-    </div>
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <img class="footer-logo" src="./logo.svg" alt="Rivulet Lab" />
+          <div>
+            <div class="footer-name">Rivulet Lab · 涧想工作室</div>
+            <p class="footer-desc">
+              一群用PPT模拟真实UI界面的设计师。好的设计应该被看见、被复用、被进化。
+            </p>
+          </div>
+        </div>
+        <nav class="footer-links">
+          <a href="https://git.rivulet.org.cn" target="_blank" rel="noopener">即溯 · GitSource</a>
+          <a href="https://rivulet.org.cn" target="_blank" rel="noopener">Rivulet Lab 官网</a>
+          <a href="https://github.com/aiden0z/pptx-renderer" target="_blank" rel="noopener"
+            >GitHub 项目</a
+          >
+        </nav>
+      </div>
+      <div class="footer-bottom">© 2026 涧想工作室 · 涧流奔涌</div>
+    </footer>
+
+    <script>
+      (function () {
+        var toggle = document.getElementById('theme-toggle');
+        if (!toggle) return;
+        toggle.addEventListener('click', function () {
+          var isDark = document.documentElement.classList.toggle('dark');
+          try {
+            localStorage.setItem('pptx_demo_theme', isDark ? 'dark' : 'light');
+          } catch (e) {}
+        });
+      })();
+    </script>
 
     <script type="module">
-      import { PptxViewer, RECOMMENDED_ZIP_LIMITS } from '../src/index.ts';
+      import {
+        buildHtmlFileName,
+        HtmlExportError,
+        PptxViewer,
+        RECOMMENDED_ZIP_LIMITS,
+        saveHtmlFile,
+      } from '../src/index.ts';
 
       const container = document.getElementById('pptx-container');
       const fileInput = document.getElementById('file-input');
@@ -1145,6 +1511,8 @@
       const searchPosition = document.getElementById('search-position');
       const searchMatchCase = document.getElementById('search-match-case');
       const thumbnailList = document.getElementById('thumbnail-list');
+      const exportBtn = document.getElementById('export-html-btn');
+      const exportLabel = exportBtn.querySelector('.export-btn-label');
       const statSeps = [
         document.getElementById('stat-sep-1'),
         document.getElementById('stat-sep-2'),
@@ -1154,6 +1522,8 @@
       let viewer = null;
       let cachedBuffer = null;
       let totalSlides = 0;
+      let currentFileName = '';
+      let isExporting = false;
       let thumbnailObserver = null;
       let searchMatches = [];
       let activeSearchIndex = -1;
@@ -1188,7 +1558,7 @@
       fetch('https://registry.npmjs.org/@aiden0z/pptx-renderer/latest')
         .then((r) => r.json())
         .then((d) => {
-          if (d.version) versionBadge.textContent = 'Version ' + d.version;
+          if (d.version) versionBadge.textContent = '版本 ' + d.version;
         })
         .catch(() => {});
 
@@ -1215,8 +1585,8 @@
       function showStats(name, size, count, time) {
         fileNameEl.innerHTML = `<span class="value">${escapeHtml(name)}</span>`;
         fileSizeEl.innerHTML = `<span class="value">${escapeHtml(size)}</span>`;
-        slideCountEl.innerHTML = `<span class="value">${escapeHtml(String(count))}</span> slides`;
-        renderTimeEl.innerHTML = `<span class="value">${escapeHtml(String(time))}</span> ms`;
+        slideCountEl.innerHTML = `<span class="value">${escapeHtml(String(count))}</span> 张幻灯片`;
+        renderTimeEl.innerHTML = `<span class="value">${escapeHtml(String(time))}</span> 毫秒`;
         statSeps.forEach((s) => (s.style.display = ''));
       }
 
@@ -1224,6 +1594,7 @@
         clearBtn.style.display = show ? 'inline-block' : 'none';
         searchInput.disabled = !show;
         searchMatchCase.disabled = !show;
+        exportBtn.disabled = !show || isExporting;
       }
 
       function goToSlideIndex(idx) {
@@ -1245,18 +1616,18 @@
               <div class="empty-slide-chart"><span></span><span></span><span></span><span></span></div>
             </div>
             <div class="empty-copy">
-              <div class="empty-kicker">Browser renderer</div>
-               <h2>Open a deck or launch the sample</h2>
-               <p>Inspect slides, search text, and browse thumbnails directly in the browser. Files stay local.</p>
+              <div class="empty-kicker">浏览器渲染引擎</div>
+               <h2>打开演示文稿或载入示例</h2>
+               <p>在浏览器中直接查看幻灯片、搜索文本、浏览缩略图。文件仅在本机处理，不会上传。</p>
                <div class="empty-actions">
-                 <button class="empty-action-btn primary" id="empty-upload-btn" type="button">Upload PPTX</button>
-                 <button class="empty-action-btn secondary" id="empty-sample-btn" type="button">Open sample</button>
+                 <button class="empty-action-btn primary" id="empty-upload-btn" type="button">上传文件</button>
+                 <button class="empty-action-btn secondary" id="empty-sample-btn" type="button">打开示例</button>
                </div>
                <div class="empty-features">
-                 <div class="empty-feature"><span class="empty-feature-icon">&#9638;</span>Shapes</div>
-                 <div class="empty-feature"><span class="empty-feature-icon">&#128200;</span>Charts</div>
-                <div class="empty-feature"><span class="empty-feature-icon">&#128196;</span>Tables</div>
-                <div class="empty-feature"><span class="empty-feature-icon">&#127912;</span>Themes</div>
+                 <div class="empty-feature"><span class="empty-feature-icon">&#9638;</span>图形</div>
+                 <div class="empty-feature"><span class="empty-feature-icon">&#128200;</span>图表</div>
+                <div class="empty-feature"><span class="empty-feature-icon">&#128196;</span>表格</div>
+                <div class="empty-feature"><span class="empty-feature-icon">&#127912;</span>主题</div>
               </div>
             </div>
           </div>
@@ -1276,6 +1647,7 @@
         if (viewer) viewer.destroy();
         viewer = null;
         cachedBuffer = null;
+        currentFileName = '';
         totalSlides = 0;
         clearStats();
         resetSidePanel();
@@ -1287,10 +1659,11 @@
 
       async function renderBuffer(buffer, label, fileBytes) {
         showError('');
+        currentFileName = label;
         clearStats();
         resetSidePanel();
         container.innerHTML =
-          '<div class="loading-state fade-in"><div class="spinner"></div><p>Rendering\u2026</p></div>';
+          '<div class="loading-state fade-in"><div class="spinner"></div><p>渲染中…</p></div>';
 
         try {
           cleanupThumbnails();
@@ -1318,21 +1691,21 @@
             elapsed.toFixed(0),
           );
           showLoaded(true);
-          searchSummary.textContent = 'Ready';
+          searchSummary.textContent = '就绪';
           setupThumbnails();
         } catch (e) {
           console.error('Render failed:', e);
           const errMsg = e instanceof Error ? e.message : String(e);
-          showError(`Render failed: ${errMsg}`);
-          container.innerHTML = `<div class="empty-state fade-in"><h2 style="color:var(--accent)">Failed to render</h2><p>${escapeHtml(errMsg)}</p></div>`;
+          showError(`渲染失败：${errMsg}`);
+          container.innerHTML = `<div class="empty-state fade-in"><h2 style="color:var(--accent)">渲染失败</h2><p>${escapeHtml(errMsg)}</p></div>`;
           showLoaded(false);
           resetSidePanel();
         }
       }
 
       async function handleFile(file) {
-        if (!file || !file.name.endsWith('.pptx')) {
-          showError('Please select a valid .pptx file');
+        if (!file || !/\.(pptx|ppsx|pptm|ppsm|potx)$/i.test(file.name)) {
+          showError('请选择有效的 PowerPoint 文件（.pptx / .ppsx / .pptm / .ppsm / .potx）');
           return;
         }
         showError('');
@@ -1344,17 +1717,17 @@
         const btn = document.querySelector(`[data-file="${url}"]`);
         if (btn) btn.classList.add('loading');
         container.innerHTML =
-          '<div class="loading-state fade-in"><div class="spinner"></div><p>Fetching\u2026</p></div>';
+          '<div class="loading-state fade-in"><div class="spinner"></div><p>加载中…</p></div>';
         try {
           const resp = await fetch(url);
-          if (!resp.ok) throw new Error(`Failed to fetch sample: ${resp.status}`);
+          if (!resp.ok) throw new Error(`获取示例失败：${resp.status}`);
           const buffer = await resp.arrayBuffer();
           const label = url.split('/').pop();
           await renderBuffer(buffer, label, buffer.byteLength);
         } catch (e) {
           const errMsg = e instanceof Error ? e.message : String(e);
-          showError(`Failed to load sample: ${errMsg}`);
-          container.innerHTML = `<div class="empty-state fade-in"><h2 style="color:var(--accent)">Failed to load sample</h2><p>${escapeHtml(errMsg)}</p></div>`;
+          showError(`示例加载失败：${errMsg}`);
+          container.innerHTML = `<div class="empty-state fade-in"><h2 style="color:var(--accent)">示例加载失败</h2><p>${escapeHtml(errMsg)}</p></div>`;
         } finally {
           if (btn) btn.classList.remove('loading');
         }
@@ -1362,6 +1735,13 @@
 
       function showError(msg) {
         errorBanner.textContent = msg;
+        errorBanner.classList.remove('success');
+        errorBanner.style.display = msg ? 'block' : 'none';
+      }
+
+      function showNotice(msg) {
+        errorBanner.textContent = msg;
+        errorBanner.classList.add('success');
         errorBanner.style.display = msg ? 'block' : 'none';
       }
 
@@ -1374,7 +1754,7 @@
         searchMatchCase.disabled = true;
         searchMatchCase.checked = false;
         searchInput.value = '';
-        searchSummary.textContent = 'No deck loaded';
+        searchSummary.textContent = '未加载演示文稿';
         updateSearchControls();
         searchResultsEl.innerHTML = '';
         thumbnailList.innerHTML = '';
@@ -1422,11 +1802,11 @@
 
           const label = document.createElement('span');
           label.className = 'thumbnail-label';
-          label.textContent = `Slide ${i + 1}`;
+          label.textContent = `第 ${i + 1} 页`;
 
           const frame = document.createElement('div');
           frame.className = 'thumbnail-frame';
-          frame.innerHTML = '<div class="thumbnail-placeholder">Pending</div>';
+          frame.innerHTML = '<div class="thumbnail-placeholder">待渲染</div>';
 
           item.append(label, frame);
           thumbnailList.appendChild(item);
@@ -1440,12 +1820,12 @@
         frame.innerHTML = '';
         const handle = viewer.renderThumbnailToContainer(index, frame, { width: 96 });
         if (!handle) {
-          frame.innerHTML = '<div class="thumbnail-placeholder">Error</div>';
+          frame.innerHTML = '<div class="thumbnail-placeholder">错误</div>';
           return;
         }
         thumbnailHandles.set(index, handle);
         handle.ready.catch(() => {
-          frame.innerHTML = '<div class="thumbnail-placeholder">Error</div>';
+          frame.innerHTML = '<div class="thumbnail-placeholder">错误</div>';
         });
       }
 
@@ -1454,7 +1834,7 @@
         if (!handle) return;
         handle.dispose();
         thumbnailHandles.delete(index);
-        frame.innerHTML = '<div class="thumbnail-placeholder">Pending</div>';
+        frame.innerHTML = '<div class="thumbnail-placeholder">待渲染</div>';
       }
 
       function markActiveThumbnail(index) {
@@ -1504,7 +1884,7 @@
           item.className = 'search-result';
           item.dataset.searchIndex = String(index);
           const slide = document.createElement('small');
-          slide.textContent = `Slide ${result.slideIndex + 1}`;
+          slide.textContent = `第 ${result.slideIndex + 1} 页`;
           item.append(slide, renderHighlightedSnippet(result));
           item.addEventListener('click', () => activateSearchResult(index));
           searchResultsEl.appendChild(item);
@@ -1560,7 +1940,7 @@
         if (!query) {
           searchMatches = [];
           activeSearchIndex = -1;
-          searchSummary.textContent = 'Ready';
+          searchSummary.textContent = '就绪';
           searchResultsEl.innerHTML = '';
           updateSearchControls();
           resetActiveSearchOverlay();
@@ -1573,8 +1953,8 @@
         });
         searchMatches = allMatches.slice(0, 50);
         activeSearchIndex = searchMatches.length > 0 ? 0 : -1;
-        searchSummary.textContent = `${allMatches.length} match${allMatches.length === 1 ? '' : 'es'}${
-          allMatches.length > searchMatches.length ? ', first 50 shown' : ''
+        searchSummary.textContent = `${allMatches.length} 个匹配${
+          allMatches.length > searchMatches.length ? '，仅显示前 50 个' : ''
         }`;
         renderSearchResults();
         updateSearchControls();
@@ -1585,9 +1965,145 @@
         }
       }
 
+      // ── HTML export ──
+
+      function setExportBusy(busy, label) {
+        isExporting = busy;
+        exportBtn.classList.toggle('busy', busy);
+        exportBtn.disabled = busy || !viewer;
+        exportLabel.textContent = label ?? '导出 HTML';
+      }
+
+      function isSaveDialogDismissed(err) {
+        return (
+          err instanceof DOMException &&
+          (err.name === 'AbortError' || err.name === 'NotAllowedError')
+        );
+      }
+
+      /**
+       * Ask for the save destination before rendering: the File System Access
+       * picker requires transient user activation, which can expire while a
+       * large deck is rendered slide by slide. Returns null when the API is
+       * unavailable — the exporter then falls back to an anchor download.
+       */
+      async function acquireHtmlSaveHandle(suggestedName) {
+        const picker = window.showSaveFilePicker;
+        if (typeof picker !== 'function') return null;
+        return await picker.call(window, {
+          suggestedName,
+          types: [{ description: 'HTML document', accept: { 'text/html': ['.html'] } }],
+        });
+      }
+
+      async function writeBlobToPickedFile(handle, blob) {
+        const writable = await handle.createWritable();
+        try {
+          await writable.write(blob);
+          await writable.close();
+        } catch (err) {
+          try {
+            await writable.abort(err);
+          } catch (_abortErr) {
+            // best-effort cleanup
+          }
+          throw err;
+        }
+      }
+
+      function downloadBlob(blob, fileName) {
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = fileName;
+        anchor.rel = 'noopener';
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        // Revoke later so slower browsers can still start the download.
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      }
+
+      async function exportHtml() {
+        if (!viewer || isExporting) return;
+        showError('');
+
+        // Ask for export settings first (range, media inlining, plain-text
+        // companion). A null result means the user cancelled the dialog.
+        const settings = await showExportSettingsModal({
+          slideCount: viewer.slideCount ?? 0,
+          fileName: currentFileName || 'presentation',
+        });
+        if (!settings) return;
+
+        setExportBusy(true, '准备导出…');
+
+        let pickedHandle = null;
+        try {
+          pickedHandle = await acquireHtmlSaveHandle(buildHtmlFileName(currentFileName));
+        } catch (err) {
+          setExportBusy(false);
+          if (!isSaveDialogDismissed(err)) {
+            showError(`导出 HTML 失败：${err instanceof Error ? err.message : String(err)}`);
+          }
+          return;
+        }
+
+        try {
+          const result = await viewer.saveAsHtml({
+            fileName: settings.fileName || currentFileName || 'presentation',
+            inlineMedia: settings.inlineMedia,
+            slideIndexes: settings.slideIndexes,
+            plainText: settings.plainText,
+            onProgress: (done, total) => setExportBusy(true, `导出中 ${done}/${total}`),
+            save: async (blob, fileName, kind) => {
+              if (kind === 'text') {
+                // The .txt companion uses an anchor download — the picked
+                // handle targets the .html file and a second native save
+                // dialog would be hostile UX.
+                downloadBlob(blob, fileName);
+                return;
+              }
+              if (pickedHandle) {
+                await writeBlobToPickedFile(pickedHandle, blob);
+              } else {
+                await saveHtmlFile(blob, fileName);
+              }
+            },
+          });
+          if (result.warnings.length > 0) {
+            console.warn('HTML export warnings:', result.warnings);
+          }
+          const warningNote =
+            result.warnings.length > 0 ? `，${result.warnings.length} 个警告（详见控制台）` : '';
+          const textNote = result.textFileName ? `，另含 ${result.textFileName}` : '';
+          showNotice(
+            `已导出 ${result.fileName}（${result.slideCount} 页 · ${formatFileSize(
+              result.bytes,
+            )}${textNote}${warningNote}）`,
+          );
+        } catch (err) {
+          const code = err instanceof HtmlExportError ? err.code : null;
+          if (code !== 'USER_CANCELLED' && code !== 'PERMISSION_DENIED') {
+            showError(`导出 HTML 失败：${err instanceof Error ? err.message : String(err)}`);
+          }
+        } finally {
+          setExportBusy(false);
+        }
+      }
+
       // ── Events ──
 
       bindEmptyActions();
+
+      // Deep link: /?sample=<name>.pptx loads a file from the samples directory.
+      const requestedSample = new URLSearchParams(window.location.search).get('sample');
+      if (
+        requestedSample &&
+        /^[A-Za-z0-9][A-Za-z0-9._-]*\.(?:pptx|ppsx|pptm|ppsm|potx)$/.test(requestedSample)
+      ) {
+        void loadSample(`samples/${requestedSample}`);
+      }
 
       fileInput.addEventListener('change', (e) => {
         if (e.target.files[0]) handleFile(e.target.files[0]);
@@ -1599,6 +2115,7 @@
       });
 
       clearBtn.addEventListener('click', resetToEmpty);
+      exportBtn.addEventListener('click', exportHtml);
 
       searchInput.addEventListener('input', runSearch);
       searchMatchCase.addEventListener('change', runSearch);
@@ -1659,6 +2176,395 @@
         dropOverlay.classList.remove('active');
         if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
       });
+    </script>
+
+    <!-- 导出设置弹窗 -->
+    <style>
+      .export-modal-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 1200;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        background: rgba(0, 0, 0, 0.45);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+        padding: 20px;
+      }
+      .export-modal-overlay.active {
+        display: flex;
+      }
+      .export-modal {
+        width: min(460px, 100%);
+        max-height: calc(100vh - 40px);
+        overflow: auto;
+        background: var(--bg-raised, #171730);
+        border: 1px solid var(--border, rgba(99, 102, 241, 0.15));
+        border-radius: 14px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+        animation: export-modal-in 0.2s ease-out;
+      }
+      @keyframes export-modal-in {
+        from {
+          opacity: 0;
+          transform: translateY(10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .export-modal {
+          animation: none;
+        }
+      }
+      .export-modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 18px 22px 0;
+      }
+      .export-modal-header h3 {
+        font-size: 16px;
+        font-weight: 800;
+        color: var(--text, #d4d4e4);
+        letter-spacing: -0.01em;
+      }
+      .export-modal-close {
+        width: 30px;
+        height: 30px;
+        border: none;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--text-dim, #8a8aa6);
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      .export-modal-close:hover {
+        color: var(--text, #d4d4e4);
+        background: rgba(255, 255, 255, 0.08);
+      }
+      .export-modal-body {
+        padding: 16px 22px 4px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+      .export-field-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--text-dim, #8a8aa6);
+        margin-bottom: 8px;
+      }
+      .export-radio-group {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .export-radio-group label {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 13px;
+        color: var(--text, #d4d4e4);
+        cursor: pointer;
+        padding: 8px 10px;
+        border: 1px solid var(--border, rgba(99, 102, 241, 0.15));
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.02);
+        transition: border-color 0.2s ease;
+      }
+      .export-radio-group label:hover {
+        border-color: var(--border-strong, rgba(99, 102, 241, 0.3));
+      }
+      .export-radio-group input[type='radio'] {
+        accent-color: var(--accent, #e94560);
+        margin-top: 2px;
+      }
+      .export-radio-group small {
+        display: block;
+        color: var(--text-dim, #8a8aa6);
+        font-size: 11px;
+        margin-top: 2px;
+      }
+      .export-text-input {
+        width: 100%;
+        box-sizing: border-box;
+        border: 1px solid var(--border, rgba(99, 102, 241, 0.15));
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--text, #d4d4e4);
+        padding: 8px 10px;
+        font-family: inherit;
+        font-size: 13px;
+        outline: none;
+        transition:
+          border-color 0.2s ease,
+          box-shadow 0.2s ease;
+      }
+      .export-text-input:focus {
+        border-color: var(--blue, #6c8cff);
+        box-shadow: 0 0 0 3px rgba(108, 140, 255, 0.2);
+      }
+      .export-text-input:disabled {
+        opacity: 0.5;
+      }
+      #export-range-input {
+        margin-top: 8px;
+        font-family: 'JetBrains Mono', SFMono-Regular, Consolas, monospace;
+      }
+      .export-hint {
+        font-size: 11px;
+        color: var(--text-dim, #8a8aa6);
+        margin-top: 6px;
+        line-height: 1.5;
+      }
+      .export-error {
+        font-size: 12px;
+        color: #f87171;
+        font-weight: 500;
+        margin-top: 6px;
+        display: none;
+      }
+      .export-error.show {
+        display: block;
+      }
+      .export-modal-footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 16px 22px 20px;
+      }
+      .export-modal-footer button {
+        min-height: 34px;
+        padding: 0 18px;
+        border-radius: 999px;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        border: 1px solid var(--border, rgba(99, 102, 241, 0.15));
+        background: transparent;
+        color: var(--text-dim, #8a8aa6);
+      }
+      .export-modal-footer button:hover {
+        color: var(--text, #d4d4e4);
+        border-color: var(--border-strong, rgba(99, 102, 241, 0.3));
+        background: rgba(255, 255, 255, 0.06);
+      }
+      .export-modal-footer button.primary {
+        background: var(--accent, #e94560);
+        border-color: var(--accent, #e94560);
+        color: #fff;
+      }
+      .export-modal-footer button.primary:hover {
+        background: #f0607a;
+        border-color: #f0607a;
+        color: #fff;
+      }
+    </style>
+
+    <div class="export-modal-overlay" id="export-modal-overlay">
+      <div class="export-modal" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+        <div class="export-modal-header">
+          <h3 id="export-modal-title">导出设置</h3>
+          <button class="export-modal-close" id="export-modal-close" type="button" aria-label="关闭">
+            &times;
+          </button>
+        </div>
+        <div class="export-modal-body">
+          <div class="export-field">
+            <span class="export-field-label">导出范围</span>
+            <div class="export-radio-group">
+              <label>
+                <input type="radio" name="exp-range" value="all" checked />
+                <span>全部幻灯片<small id="export-range-total">—</small></span>
+              </label>
+              <label>
+                <input type="radio" name="exp-range" value="custom" />
+                <span>自定义页码<small>支持 1-5,8,12-20 格式</small></span>
+              </label>
+            </div>
+            <input
+              class="export-text-input"
+              id="export-range-input"
+              type="text"
+              placeholder="例如：1-5,8,12-20"
+              autocomplete="off"
+              disabled
+            />
+            <p class="export-error" id="export-range-error"></p>
+          </div>
+          <div class="export-field">
+            <span class="export-field-label">媒体内联方式</span>
+            <div class="export-radio-group">
+              <label>
+                <input type="radio" name="exp-media" value="inline" checked />
+                <span>内联 base64<small>生成单个自包含 HTML 文件，体积约放大 1.3 倍</small></span>
+              </label>
+              <label>
+                <input type="radio" name="exp-media" value="external" />
+                <span>不内联媒体<small>体积最小，但导出文件中的图片无法显示</small></span>
+              </label>
+            </div>
+          </div>
+          <div class="export-field">
+            <span class="export-field-label">附加产物</span>
+            <div class="export-radio-group">
+              <label style="display: flex; align-items: center">
+                <input type="checkbox" id="export-plaintext-check" style="accent-color: var(--accent, #e94560)" />
+                <span>同时导出纯文本版（.txt）<small>每页一节，便于阅读和检索幻灯片文字</small></span>
+              </label>
+            </div>
+          </div>
+          <div class="export-field">
+            <label class="export-field-label" for="export-title-input">文件名前缀</label>
+            <input
+              class="export-text-input"
+              id="export-title-input"
+              type="text"
+              placeholder="presentation"
+              autocomplete="off"
+            />
+            <p class="export-hint">用作导出文件名前缀，文件名会自动附加时间戳。</p>
+          </div>
+        </div>
+        <div class="export-modal-footer">
+          <button id="export-modal-cancel" type="button">取消</button>
+          <button id="export-modal-confirm" type="button" class="primary">开始导出</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        var overlay = document.getElementById('export-modal-overlay');
+        var rangeAll = overlay.querySelector('input[name="exp-range"][value="all"]');
+        var rangeCustom = overlay.querySelector('input[name="exp-range"][value="custom"]');
+        var rangeInput = document.getElementById('export-range-input');
+        var rangeTotal = document.getElementById('export-range-total');
+        var rangeError = document.getElementById('export-range-error');
+        var mediaInline = overlay.querySelector('input[name="exp-media"][value="inline"]');
+        var mediaExternal = overlay.querySelector('input[name="exp-media"][value="external"]');
+        var plainTextCheck = document.getElementById('export-plaintext-check');
+        var titleInput = document.getElementById('export-title-input');
+        var confirmBtn = document.getElementById('export-modal-confirm');
+        var cancelBtn = document.getElementById('export-modal-cancel');
+        var closeBtn = document.getElementById('export-modal-close');
+        var currentResolve = null;
+
+        function parseRange(str, total) {
+          if (!str || !str.trim()) return null;
+          var parts = str.split(/[,，、]/);
+          var out = [];
+          var seen = {};
+          for (var i = 0; i < parts.length; i++) {
+            var p = parts[i].trim();
+            if (!p) continue;
+            var m = p.match(/^(\d+)\s*(?:[-–—~]\s*(\d+))?$/);
+            if (!m) return null;
+            var a = parseInt(m[1], 10);
+            var b = m[2] !== undefined ? parseInt(m[2], 10) : a;
+            if (a < 1 || b < 1) return null;
+            if (b < a) {
+              var tmp = a;
+              a = b;
+              b = tmp;
+            }
+            if (a > total) return null;
+            for (var k = a; k <= Math.min(b, total); k++) {
+              if (!seen[k]) {
+                seen[k] = 1;
+                out.push(k - 1);
+              }
+            }
+          }
+          if (!out.length) return null;
+          out.sort(function (x, y) {
+            return x - y;
+          });
+          return out;
+        }
+
+        function showError(message) {
+          rangeError.textContent = message || '';
+          rangeError.classList.toggle('show', !!message);
+        }
+
+        function finish(value) {
+          if (!currentResolve) return;
+          var resolve = currentResolve;
+          currentResolve = null;
+          overlay.classList.remove('active');
+          resolve(value);
+        }
+
+        function syncRange() {
+          rangeInput.disabled = !rangeCustom.checked;
+          if (rangeAll.checked) showError('');
+        }
+
+        confirmBtn.addEventListener('click', function () {
+          if (!currentResolve) return;
+          var ctx = window.__pptxExportCtx || {};
+          var opts = {};
+          var name = titleInput.value.trim();
+          if (name) opts.fileName = name;
+          opts.inlineMedia = mediaInline.checked;
+          opts.plainText = plainTextCheck.checked;
+          if (rangeCustom.checked) {
+            var total = ctx.slideCount || 0;
+            var idx = parseRange(rangeInput.value, total);
+            if (!idx) {
+              showError('页码格式无效或超出范围（1-' + total + ' 页）');
+              return;
+            }
+            opts.slideIndexes = idx;
+          }
+          finish(opts);
+        });
+        cancelBtn.addEventListener('click', function () {
+          finish(null);
+        });
+        closeBtn.addEventListener('click', function () {
+          finish(null);
+        });
+        overlay.addEventListener('click', function (e) {
+          if (e.target === overlay) finish(null);
+        });
+        rangeAll.addEventListener('change', syncRange);
+        rangeCustom.addEventListener('change', syncRange);
+        document.addEventListener('keydown', function (e) {
+          if (currentResolve && e.key === 'Escape') {
+            e.preventDefault();
+            finish(null);
+          }
+        });
+
+        window.showExportSettingsModal = function (ctx) {
+          if (currentResolve) return Promise.resolve(null);
+          return new Promise(function (resolve) {
+            currentResolve = resolve;
+            window.__pptxExportCtx = ctx || {};
+            showError('');
+            rangeTotal.textContent = '共 ' + ((ctx && ctx.slideCount) || 0) + ' 页';
+            titleInput.value = (ctx && ctx.fileName) || '';
+            rangeAll.checked = true;
+            rangeInput.value = '';
+            rangeInput.disabled = true;
+            mediaInline.checked = true;
+            mediaExternal.checked = false;
+            plainTextCheck.checked = false;
+            overlay.classList.add('active');
+          });
+        };
+      })();
     </script>
   </body>
 </html>

@@ -9,6 +9,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Added
 
+- Added standalone HTML export (`PptxViewer.exportHtml()` / `PptxViewer.saveAsHtml()`) that
+  renders every slide offscreen, inlines `blob:` media as `data:` URLs, snapshots chart
+  canvases, and saves a self-contained `.html` file locally.
+- Added a prominent "导出 HTML" / "Export HTML" export button to the public demo header and
+  the dev preview page, with per-slide progress and success/failure feedback.
 - Added browser rendering for licensed EOT/MTX fonts embedded in PowerPoint files, with
   bounded face, byte, and processing budgets plus host-font fallback for rejected faces.
 

@@ -34,7 +34,7 @@ describe('public demo feature surface', () => {
       expect(html, label).toContain('id="search-next"');
       expect(html, label).toContain('id="search-position"');
       expect(html, label).toContain('id="search-match-case"');
-      expect(html, label).toContain('title="Match case"');
+      expect(html, label).toMatch(/title="(区分大小写|Match case)"/);
       expect(html, label).toContain('matchCase: searchMatchCase.checked');
       expect(html, label).toContain("searchMatchCase.addEventListener('change', runSearch)");
       expect(html, label).toContain('activateSearchResult');
@@ -81,6 +81,26 @@ describe('public demo feature surface', () => {
     }
   });
 
+  it('exposes a standalone HTML export control', () => {
+    for (const [label, html] of pages) {
+      expect(html, label).toContain('class="export-btn"');
+      expect(html, label).toContain('id="export-html-btn"');
+      expect(html, label).toContain("exportBtn.addEventListener('click', exportHtml)");
+      expect(html, label).toContain('viewer.saveAsHtml');
+      expect(html, label).toContain('buildHtmlFileName');
+      expect(html, label).toContain('saveHtmlFile');
+      expect(html, label).toContain('onProgress');
+    }
+  });
+
+  it('keeps the HTML export control disabled until a deck is loaded', () => {
+    for (const [label, html] of pages) {
+      const button = html.match(/<button[^>]*id="export-html-btn"[^>]*>/)?.[0] ?? '';
+      expect(button, label).toContain('disabled');
+      expect(html, label).toContain('exportBtn.disabled');
+    }
+  });
+
   it('offers primary empty-state actions in the public demo', () => {
     expect(demoHtml).toContain('id="empty-upload-btn"');
     expect(demoHtml).toContain('id="empty-sample-btn"');
@@ -122,7 +142,7 @@ describe('public demo feature surface', () => {
 
     expect(demoHtml).toContain('empty-slide-preview');
     expect(demoHtml).toContain('empty-feature-icon');
-    expect(demoHtml).toContain('Open a deck or launch the sample');
+    expect(demoHtml).toContain('打开演示文稿或载入示例');
     expect(previewCss).toContain('width: 100%;');
   });
 });

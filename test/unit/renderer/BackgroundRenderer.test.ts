@@ -235,6 +235,109 @@ describe('renderBackground', () => {
     expect(svg?.querySelectorAll('stop')).toHaveLength(4);
   });
 
+  // -------------------------------------------------------------------------
+  // Gradient transparency (alpha) handling
+  // -------------------------------------------------------------------------
+  it('composites a semi-transparent linear gradient background on white', () => {
+    const bg = bgPrXml(`
+      <a:gradFill>
+        <a:gsLst>
+          <a:gs pos="0"><a:srgbClr val="FF0000"><a:alpha val="100000"/></a:srgbClr></a:gs>
+          <a:gs pos="100000"><a:srgbClr val="FF0000"><a:alpha val="0"/></a:srgbClr></a:gs>
+        </a:gsLst>
+        <a:lin ang="5400000"/>
+      </a:gradFill>
+    `);
+    const ctx = createMockRenderContext({
+      slide: { rels: new Map(), background: bg } as any,
+    });
+
+    renderBackground(ctx, container);
+
+    // Stop alpha must survive into the gradient...
+    expect(container.style.background).toContain('rgba(255,0,0,0.000)');
+    // ...and the slide must not become see-through (matches solidFill behaviour).
+    expect(container.style.backgroundColor).toBe('rgb(255, 255, 255)');
+  });
+
+  it('backfills a white base under semi-transparent SVG gradient backgrounds', () => {
+    const bg = bgPrXml(`
+      <a:gradFill>
+        <a:gsLst>
+          <a:gs pos="0"><a:srgbClr val="FF0000"><a:alpha val="100000"/></a:srgbClr></a:gs>
+          <a:gs pos="100000"><a:srgbClr val="FF0000"><a:alpha val="0"/></a:srgbClr></a:gs>
+        </a:gsLst>
+        <a:path path="circle">
+          <a:fillToRect l="100000" t="100000"/>
+        </a:path>
+      </a:gradFill>
+    `);
+    const ctx = createMockRenderContext({
+      slide: { rels: new Map(), background: bg } as any,
+    });
+
+    renderBackground(ctx, container);
+
+    const svg = container.querySelector('svg[data-pptx-background-gradient="true"]');
+    expect(svg).toBeTruthy();
+    // Alpha preserved in the stops...
+    expect(svg?.innerHTML).toContain('rgba(255,0,0,0.000)');
+    // ...and a white rect sits behind them so transparency composites on white.
+    const rects = Array.from(svg?.querySelectorAll('rect') ?? []);
+    expect(rects[0]?.getAttribute('fill')).toBe('#FFFFFF');
+  });
+
+  it('does not use the black-backdrop rect blend for gradients with transparency', () => {
+    // path="rect" is approximated by lighten-blending two linear gradients over
+    // an opaque black backdrop, which turns transparent stops black.
+    const bg = bgPrXml(`
+      <a:gradFill>
+        <a:gsLst>
+          <a:gs pos="0"><a:srgbClr val="FF0000"><a:alpha val="100000"/></a:srgbClr></a:gs>
+          <a:gs pos="100000"><a:srgbClr val="FF0000"><a:alpha val="0"/></a:srgbClr></a:gs>
+        </a:gsLst>
+        <a:path path="rect">
+          <a:fillToRect l="25000" t="25000" r="25000" b="25000"/>
+        </a:path>
+      </a:gradFill>
+    `);
+    const ctx = createMockRenderContext({
+      slide: { rels: new Map(), background: bg } as any,
+    });
+
+    renderBackground(ctx, container);
+
+    // No SVG blend group — must fall back to the alpha-safe CSS radial.
+    expect(container.querySelector('svg[data-pptx-background-gradient="true"]')).toBeNull();
+    expect(container.innerHTML).not.toContain('mix-blend-mode');
+    expect(container.style.background).toContain('rgba(255,0,0,0.000)');
+    expect(container.style.backgroundColor).toBe('rgb(255, 255, 255)');
+  });
+
+  it('still uses the rect blend approximation for fully opaque gradients', () => {
+    const bg = bgPrXml(`
+      <a:gradFill>
+        <a:gsLst>
+          <a:gs pos="0"><a:srgbClr val="FF0000"/></a:gs>
+          <a:gs pos="100000"><a:srgbClr val="0000FF"/></a:gs>
+        </a:gsLst>
+        <a:path path="rect">
+          <a:fillToRect l="25000" t="25000" r="25000" b="25000"/>
+        </a:path>
+      </a:gradFill>
+    `);
+    const ctx = createMockRenderContext({
+      slide: { rels: new Map(), background: bg } as any,
+    });
+
+    renderBackground(ctx, container);
+
+    const svg = container.querySelector('svg[data-pptx-background-gradient="true"]');
+    expect(svg).toBeTruthy();
+    expect(svg?.querySelectorAll('linearGradient')).toHaveLength(2);
+    expect(svg?.innerHTML).toContain('mix-blend-mode');
+  });
+
   it('renders pattern fill backgrounds through the shared fill resolver', () => {
     const bg = bgPrXml(`
       <a:pattFill prst="pct20">

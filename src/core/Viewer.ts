@@ -15,6 +15,12 @@ import {
 import type { EChartsType } from 'echarts/core';
 import type { PdfjsConfig } from '../utils/pdfRenderer';
 import type { EmbeddedFontLimits } from '../renderer/EmbeddedFontLoader';
+import {
+  exportAndSavePresentationToHtml,
+  exportPresentationToHtml,
+  HtmlExportError,
+} from '../export/htmlExporter';
+import type { HtmlExportOptions, HtmlExportResult } from '../export/htmlExporter';
 
 export type { SlideHandle } from '../renderer/SlideRenderer';
 
@@ -428,6 +434,39 @@ export class PptxViewer extends EventTarget {
 
   get fitMode(): FitMode {
     return this._fitMode;
+  }
+
+  // -----------------------------------------------------------------------
+  // HTML export
+  // -----------------------------------------------------------------------
+
+  /**
+   * Convert the loaded presentation into a standalone HTML document blob.
+   * Throws `HtmlExportError` with a typed `code` on failure.
+   */
+  async exportHtml(options?: HtmlExportOptions): Promise<HtmlExportResult> {
+    if (!this.presentation) {
+      throw new HtmlExportError(
+        'INVALID_PRESENTATION',
+        'Cannot export HTML: no presentation loaded. Call open() or load() first.',
+      );
+    }
+    return exportPresentationToHtml(this.presentation, options);
+  }
+
+  /**
+   * Export the loaded presentation to a standalone HTML file and save it to
+   * the file system (File System Access API with download fallback).
+   * A `USER_CANCELLED` error code means the save dialog was dismissed.
+   */
+  async saveAsHtml(options?: HtmlExportOptions): Promise<HtmlExportResult> {
+    if (!this.presentation) {
+      throw new HtmlExportError(
+        'INVALID_PRESENTATION',
+        'Cannot save HTML: no presentation loaded. Call open() or load() first.',
+      );
+    }
+    return exportAndSavePresentationToHtml(this.presentation, options);
   }
 
   // -----------------------------------------------------------------------

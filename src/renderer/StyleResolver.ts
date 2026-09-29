@@ -227,7 +227,7 @@ export function resolveColorToCss(node: SafeXmlNode, ctx: RenderContext): string
 /**
  * Convert a resolved color + alpha into a CSS rgba() string.
  */
-function colorToCss(color: string, alpha: number): string {
+export function colorToCss(color: string, alpha: number): string {
   const hex = color.startsWith('#') ? color : `#${color}`;
   const { r, g, b } = hexToRgb(hex);
   if (alpha >= 1) {
@@ -769,6 +769,18 @@ export function getFocusedGradientStops(
 
 function formatGradientStops(stops: Array<{ position: number; color: string }>): string {
   return stops.map((s) => `${s.color} ${s.position.toFixed(1)}%`).join(', ');
+}
+
+/**
+ * True when at least one gradient stop is semi-transparent.
+ *
+ * `colorToCss` emits `rgba(...)` only for alpha < 1, so an rgba stop means the
+ * gradient carries real transparency. Callers that approximate gradients with
+ * alpha-destructive techniques (e.g. blending layers onto an opaque backdrop)
+ * must fall back to an alpha-safe path when this returns true.
+ */
+export function gradientStopsHaveAlpha(stops: Array<{ color: string }>): boolean {
+  return stops.some((stop) => stop.color.startsWith('rgba('));
 }
 
 function resolveGradientFillNode(

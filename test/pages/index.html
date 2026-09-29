@@ -230,6 +230,42 @@
       .stats span {
         white-space: nowrap;
       }
+      .export-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-height: 34px;
+        padding: 0 16px;
+        border: 1px solid var(--accent);
+        border-radius: 999px;
+        background: var(--accent);
+        color: #fff;
+        font-family: inherit;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease;
+      }
+      .export-btn:hover:not(:disabled) {
+        opacity: 0.88;
+      }
+      .export-btn:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .export-btn:active:not(:disabled) {
+        transform: scale(0.98);
+      }
+      .export-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .error-banner.success {
+        color: #22c55e;
+      }
       @media (max-width: 860px) {
         .workspace {
           display: block;
@@ -269,6 +305,15 @@
         Upload PPTX or drag & drop
         <input type="file" id="file-input" accept=".pptx" />
       </label>
+      <button
+        class="export-btn"
+        id="export-html-btn"
+        type="button"
+        title="Export the converted slides as a standalone HTML file"
+        disabled
+      >
+        Export HTML
+      </button>
       <div class="stats" id="stats">
         <span id="slide-count"></span>
         <span id="render-time"></span>
@@ -306,7 +351,13 @@
     </div>
 
     <script type="module">
-      import { PptxViewer, RECOMMENDED_ZIP_LIMITS } from '../../src/index.ts';
+      import {
+        buildHtmlFileName,
+        HtmlExportError,
+        PptxViewer,
+        RECOMMENDED_ZIP_LIMITS,
+        saveHtmlFile,
+      } from '../../src/index.ts';
 
       const pdfjs = {
         moduleUrl: new URL('pdfjs-dist/build/pdf.min.mjs', import.meta.url).toString(),
@@ -327,8 +378,11 @@
       const searchPosition = document.getElementById('search-position');
       const searchMatchCase = document.getElementById('search-match-case');
       const thumbnailList = document.getElementById('thumbnail-list');
+      const exportBtn = document.getElementById('export-html-btn');
 
       let viewer = null;
+      let currentFileName = '';
+      let isExporting = false;
       let thumbnailObserver = null;
       let searchMatches = [];
       let activeSearchIndex = -1;
@@ -348,6 +402,7 @@
         }
 
         showError('');
+        currentFileName = file.name;
         container.innerHTML = '<div class="empty-state"><p>Loading...</p></div>';
         resetSidePanel();
 
@@ -394,6 +449,7 @@
           searchMatchCase.checked = false;
           searchInput.value = '';
           searchSummary.textContent = 'Ready';
+          exportBtn.disabled = false;
           setupThumbnails();
           viewer.on('slidechange', (event) => {
             markActiveThumbnail(event.detail.index);
@@ -406,6 +462,7 @@
           });
         } catch (e) {
           console.error('Render failed:', e);
+          exportBtn.disabled = true;
           showError(`Render failed: ${e.message || e}`);
           renderEmptyStateError(e);
         }
@@ -413,7 +470,78 @@
 
       function showError(msg) {
         errorBanner.textContent = msg;
+        errorBanner.classList.remove('success');
         errorBanner.style.display = msg ? 'block' : 'none';
+      }
+
+      function showNotice(msg) {
+        errorBanner.textContent = msg;
+        errorBanner.classList.add('success');
+        errorBanner.style.display = msg ? 'block' : 'none';
+      }
+
+      function isSaveDialogDismissed(err) {
+        return (
+          err instanceof DOMException &&
+          (err.name === 'AbortError' || err.name === 'NotAllowedError')
+        );
+      }
+
+      // Pick the save destination before rendering: the File System Access
+      // picker needs transient user activation, which can expire while a large
+      // deck is rendered slide by slide.
+      async function exportHtml() {
+        if (!viewer || isExporting) return;
+        isExporting = true;
+        exportBtn.disabled = true;
+        showError('');
+
+        let pickedHandle = null;
+        try {
+          exportBtn.textContent = 'Preparing…';
+          const suggestedName = buildHtmlFileName(currentFileName);
+          if (typeof window.showSaveFilePicker === 'function') {
+            pickedHandle = await window.showSaveFilePicker({
+              suggestedName,
+              types: [{ description: 'HTML document', accept: { 'text/html': ['.html'] } }],
+            });
+          }
+
+          const result = await viewer.saveAsHtml({
+            fileName: currentFileName || 'presentation',
+            onProgress: (done, total) => {
+              exportBtn.textContent = `Exporting ${done}/${total}`;
+            },
+            save: async (blob, fileName) => {
+              if (pickedHandle) {
+                const writable = await pickedHandle.createWritable();
+                await writable.write(blob);
+                await writable.close();
+              } else {
+                await saveHtmlFile(blob, fileName);
+              }
+            },
+          });
+          if (result.warnings.length) {
+            console.warn('HTML export warnings:', result.warnings);
+          }
+          showNotice(
+            `Exported ${result.fileName} (${result.slideCount} slides, ${result.bytes} bytes)`,
+          );
+        } catch (err) {
+          const code = err instanceof HtmlExportError ? err.code : null;
+          if (
+            !isSaveDialogDismissed(err) &&
+            code !== 'USER_CANCELLED' &&
+            code !== 'PERMISSION_DENIED'
+          ) {
+            showError(`HTML export failed: ${err && err.message ? err.message : err}`);
+          }
+        } finally {
+          exportBtn.textContent = 'Export HTML';
+          exportBtn.disabled = !viewer;
+          isExporting = false;
+        }
       }
 
       function renderEmptyStateError(e) {
@@ -658,6 +786,8 @@
       fileInput.addEventListener('change', (e) => {
         if (e.target.files[0]) handleFile(e.target.files[0]);
       });
+
+      exportBtn.addEventListener('click', exportHtml);
 
       // Drag & drop
       uploadArea.addEventListener('dragover', (e) => {

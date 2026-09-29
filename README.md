@@ -359,6 +359,32 @@ This is not a bitmap thumbnail generator: it still creates a scaled DOM/SVG slid
 preview, so large decks should mount previews lazily with `IntersectionObserver` or a
 windowed list and dispose handles when they scroll out of view.
 
+#### HTML Export
+
+Export the loaded presentation as a single, self-contained HTML file. Styles are inline,
+`blob:` media is inlined as `data:` URLs, and chart `<canvas>` elements are snapshotted
+to `<img>`, so the exported file opens without the originating session.
+
+```ts
+// Build the document without saving it.
+const built = await viewer.exportHtml({ fileName: 'deck.pptx' });
+// → { fileName, blob, slideCount, bytes, warnings }
+
+// Render + save: File System Access API when available, download fallback otherwise.
+const saved = await viewer.saveAsHtml({
+  fileName: 'deck.pptx',
+  inlineMedia: true, // default
+  onProgress: (done, total) => console.log(`${done}/${total}`),
+  signal: abortController.signal, // optional
+});
+if (saved.warnings.length) console.warn(saved.warnings);
+```
+
+`saveAsHtml()` rejects with `HtmlExportError`. A `code` of `USER_CANCELLED` means the
+user dismissed the save dialog and is safe for callers to ignore. Standalone helpers are
+also exported for custom pipelines: `exportPresentationToHtml()`,
+`exportAndSavePresentationToHtml()`, and `saveHtmlFile()`.
+
 #### `ListRenderOptions`
 
 | Option             | Type      | Default | Description                        |
@@ -519,6 +545,8 @@ import type {
   SearchHighlightOptions,
   PptxViewerEventMap,
   SlideHandle,
+  HtmlExportOptions,
+  HtmlExportResult,
   PdfjsOptions,
   PdfjsConfig,
   TextBounds,

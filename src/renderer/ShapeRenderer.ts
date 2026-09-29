@@ -109,7 +109,10 @@ import {
   resolveColor,
   resolveThemeFillReference,
   getFocusedGradientStops,
+  gradientStopsHaveAlpha,
 } from './StyleResolver';
+import { resolveSlideBackgroundFill, type SlideBackgroundFill } from './BackgroundRenderer';
+import { getPreferredBlipEmbedId } from './ImageRenderer';
 import { renderTextBody, resolveTextFields } from './TextRenderer';
 import { renderCustomGeometry } from '../shapes/customGeometry';
 import {
@@ -300,7 +303,7 @@ function renderWarpedTextBody(node: ShapeNodeData, ctx: RenderContext): SVGSVGEl
 /** Resolve shape blipFill to a blob URL so we can render it (e.g. slide 23 process graphic). */
 function resolveShapeBlipUrl(blipFill: SafeXmlNode, ctx: RenderContext): string | null {
   const blip = blipFill.child('blip');
-  const embedId = blip.attr('embed') ?? blip.attr('r:embed');
+  const embedId = getPreferredBlipEmbedId(blip);
   const linkId = blip.attr('link') ?? blip.attr('r:link');
   const relId = embedId ?? linkId;
   if (!relId) return null;
@@ -320,7 +323,7 @@ async function resolveShapeBlipUrlAsync(
   ctx: RenderContext,
 ): Promise<string | null> {
   const blip = blipFill.child('blip');
-  const embedId = blip.attr('embed') ?? blip.attr('r:embed');
+  const embedId = getPreferredBlipEmbedId(blip);
   const linkId = blip.attr('link') ?? blip.attr('r:link');
   const relId = embedId ?? linkId;
   if (!relId) return null;
@@ -367,6 +370,49 @@ function getShapeBlipImagePlacement(
   };
 }
 
+/**
+ * Resolve the slide background image for useBgFill shapes into a slide-aligned
+ * SVG image placement: the full-slide background is positioned so the shape
+ * acts as a window onto the background behind it ("Use Slide Background Fill").
+ * Note: for shapes nested in groups, position is group-local — approximate.
+ */
+function resolveSlideBackgroundImageFill(
+  slideBgFill: SlideBackgroundFill,
+  ctx: RenderContext,
+  position: { x: number; y: number },
+): {
+  blipFill: SafeXmlNode;
+  url: string;
+  placement: { x: number; y: number; w: number; h: number; preserveAspectRatio: string };
+} | null {
+  if (slideBgFill.kind !== 'image' || !slideBgFill.blipFill || !slideBgFill.rels) return null;
+  const blip = slideBgFill.blipFill.child('blip');
+  const relId =
+    getPreferredBlipEmbedId(blip) ?? blip.attr('link') ?? blip.attr('r:link');
+  if (!relId) return null;
+  const rel = slideBgFill.rels.get(relId);
+  if (!rel) return null;
+  let url: string | null = null;
+  if (isExternalTargetMode(rel.targetMode)) {
+    if (isAllowedExternalMediaUrl(rel.target)) url = rel.target;
+  } else {
+    const resolved = findMediaByTarget(rel.target, ctx.presentation.media);
+    if (resolved) url = getOrCreateBlobUrl(resolved.mediaPath, resolved.data, ctx.mediaUrlCache);
+  }
+  if (!url) return null;
+  return {
+    blipFill: slideBgFill.blipFill,
+    url,
+    placement: {
+      x: -position.x,
+      y: -position.y,
+      w: ctx.presentation.width,
+      h: ctx.presentation.height,
+      preserveAspectRatio: 'none',
+    },
+  };
+}
+
 function appendShapeBlipImage(
   svgNs: string,
   svg: SVGSVGElement,
@@ -376,6 +422,7 @@ function appendShapeBlipImage(
   bounds: { w: number; h: number },
   blipUrl: string,
   beforeNode?: ChildNode | null,
+  placementOverride?: { x: number; y: number; w: number; h: number; preserveAspectRatio: string },
 ): void {
   const clipId = `shape-clip-${++gradientIdCounter}`;
   const clipPath = document.createElementNS(svgNs, 'clipPath');
@@ -386,7 +433,7 @@ function appendShapeBlipImage(
   defs.appendChild(clipPath);
 
   const image = document.createElementNS(svgNs, 'image');
-  const placement = getShapeBlipImagePlacement(blipFill, bounds);
+  const placement = placementOverride ?? getShapeBlipImagePlacement(blipFill, bounds);
   image.setAttributeNS('http://www.w3.org/1999/xlink', 'href', blipUrl);
   image.setAttribute('x', String(placement.x));
   image.setAttribute('y', String(placement.y));
@@ -1548,10 +1595,21 @@ export function renderShape(node: ShapeNodeData, ctx: RenderContext): HTMLElemen
 
   // ---- Resolve fill and line styles ----
   const spPr = node.source.child('spPr');
-  let fillCss = '';
+  // "Use Slide Background Fill" (useBgFill="1" on p:sp): the shape must show the
+  // slide background behind it. Any fill serialized in spPr is stale leftover
+  // data from before the option was chosen and must be ignored.
+  const slideBgFill =
+    node.source.attr('useBgFill') === '1' || node.source.attr('useBgFill') === 'true'
+      ? resolveSlideBackgroundFill(ctx)
+      : null;
+  let fillCss = slideBgFill ? slideBgFill.css : '';
   // Resolve structured gradient fill data (for SVG gradient elements)
-  let gradientFillData = node.fill ? resolveGradientFill(spPr, ctx) : null;
-  if (node.fill && node.fill.exists()) {
+  let gradientFillData = slideBgFill
+    ? slideBgFill.gradientFillData
+    : node.fill
+      ? resolveGradientFill(spPr, ctx)
+      : null;
+  if (!slideBgFill && node.fill && node.fill.exists()) {
     if (node.fill.localName === 'solidFill') {
       const colorChild = node.fill.child('srgbClr').exists()
         ? node.fill.child('srgbClr')
@@ -1567,7 +1625,7 @@ export function renderShape(node: ShapeNodeData, ctx: RenderContext): HTMLElemen
     if (!fillCss) fillCss = resolveFill(spPr, ctx);
   }
   // Diagram/SmartArt: read fill directly from source when still missing (spPr > solidFill > color)
-  if (!fillCss) {
+  if (!slideBgFill && !fillCss) {
     const solidFill = spPr.child('solidFill');
     if (solidFill.exists()) {
       const colorChild = solidFill.child('srgbClr').exists()
@@ -1583,7 +1641,7 @@ export function renderShape(node: ShapeNodeData, ctx: RenderContext): HTMLElemen
     }
   }
   // fillRef fallback: when no explicit fill but fillRef idx > 0, use fillRef color
-  if (!fillCss && fillRef && fillRef.exists() && (fillRef.numAttr('idx') ?? 0) > 0) {
+  if (!slideBgFill && !fillCss && fillRef && fillRef.exists() && (fillRef.numAttr('idx') ?? 0) > 0) {
     const resolvedThemeFill = resolveThemeFillReference(fillRef, ctx);
     fillCss = resolvedThemeFill.fillCss;
     if (!gradientFillData) gradientFillData = resolvedThemeFill.gradientFillData;
@@ -1686,12 +1744,32 @@ export function renderShape(node: ShapeNodeData, ctx: RenderContext): HTMLElemen
     svg.style.overflow = 'visible';
 
     const blipFill = spPr.child('blipFill');
-    const blipUrl = blipFill.exists() ? resolveShapeBlipUrl(blipFill, ctx) : null;
+    const blipUrl = !slideBgFill && blipFill.exists() ? resolveShapeBlipUrl(blipFill, ctx) : null;
+    const slideBgImage = slideBgFill
+      ? resolveSlideBackgroundImageFill(slideBgFill, ctx, node.position)
+      : null;
+    const imageFillUrl = slideBgImage ? slideBgImage.url : blipUrl;
 
     // When shape has image fill (blipFill), render image clipped to path so complex graphics (e.g. slide 23 process) show
-    if (blipUrl) {
+    if (imageFillUrl) {
       const defs = document.createElementNS(svgNs, 'defs');
-      appendShapeBlipImage(svgNs, svg, defs, blipFill, pathD, { w: svgW, h: svgH }, blipUrl);
+      if (slideBgImage) {
+        // Slide background image (useBgFill): place the full-slide background
+        // image so the shape acts as a window onto it.
+        appendShapeBlipImage(
+          svgNs,
+          svg,
+          defs,
+          slideBgImage.blipFill,
+          pathD,
+          { w: svgW, h: svgH },
+          slideBgImage.url,
+          null,
+          slideBgImage.placement,
+        );
+      } else {
+        appendShapeBlipImage(svgNs, svg, defs, blipFill, pathD, { w: svgW, h: svgH }, imageFillUrl);
+      }
 
       const mainPathStrokeSuppressed = multiPaths && multiPaths[0]?.stroke === false;
       if (
@@ -1755,7 +1833,15 @@ export function renderShape(node: ShapeNodeData, ctx: RenderContext): HTMLElemen
           // Create SVG gradient definition for proper shape-clipped gradient fills
           const fillGradId = `grad-fill-${++gradientIdCounter}`;
 
-          if (gradientFillData.type === 'radial' && gradientFillData.pathType === 'rect') {
+          // The rect approximation blends onto an opaque black backdrop, which
+          // bakes stop alpha onto black — a transparent stop would render black
+          // instead of see-through. Only safe for fully opaque gradients.
+          const useRectBlend =
+            gradientFillData.type === 'radial' &&
+            gradientFillData.pathType === 'rect' &&
+            !gradientStopsHaveAlpha(gradientFillData.stops);
+
+          if (useRectBlend) {
             // OOXML path="rect" gradient: Chebyshev distance (L∞ norm) creates
             // rectangular contour lines (the characteristic cross/X pattern).
             // SVG/CSS radial-gradient only supports elliptical contours.
@@ -1909,7 +1995,7 @@ export function renderShape(node: ShapeNodeData, ctx: RenderContext): HTMLElemen
           }
 
           // For rect blend group, fill was already handled (path set to 'none', blend group added).
-          if (!(gradientFillData.type === 'radial' && gradientFillData.pathType === 'rect')) {
+          if (!useRectBlend) {
             path.setAttribute('fill', `url(#${fillGradId})`);
           }
         } else if (fillCss === 'transparent') {
@@ -2868,6 +2954,11 @@ export function renderShape(node: ShapeNodeData, ctx: RenderContext): HTMLElemen
             hasToleratedVerticalMetricOverhang ||
             hasIgnoredImplicitSingleLineVerticalOverflow
           ) {
+            // Spill the tolerated vertical overhang visibly (PowerPoint never shows
+            // scrollbars inside text boxes). Per CSS Overflow, `visible` on one axis
+            // computes to `auto` (scrollbars!) unless the other axis is `visible` or
+            // `clip`, so clip the horizontal axis instead of leaving it `hidden`.
+            textContainer.style.overflowX = 'clip';
             textContainer.style.overflowY = 'visible';
           }
         };

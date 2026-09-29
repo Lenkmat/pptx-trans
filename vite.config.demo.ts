@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
 import { resolve } from 'node:path';
 
-const demoBase = '/pptx-renderer/';
+const demoBase = '/';
 const samplePublicFile = 'samples/chart-and-complex.pptx';
 const sampleRequestPath = `/${samplePublicFile}`;
 const baseSampleRequestPath = `${demoBase.replace(/\/$/, '')}${sampleRequestPath}`;

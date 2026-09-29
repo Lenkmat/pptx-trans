@@ -4,6 +4,8 @@ import { parseShapeNode } from '../../../src/model/nodes/ShapeNode';
 import { renderShape } from '../../../src/renderer/ShapeRenderer';
 import { createMockRenderContext } from '../helpers/mockContext';
 import { applyColorModifiers, applyTint, hexToRgb, rgbToHex } from '../../../src/utils/color';
+import { emuToPx } from '../../../src/parser/units';
+import { emuToPx } from '../../../src/parser/units';
 
 function buildLineShapeXml(): string {
   return `
@@ -1587,6 +1589,73 @@ describe('ShapeRenderer', () => {
       expect(textContainer!.style.overflowY).toBe('visible');
       expect(textContainer!.style.paddingTop).toBe('0px');
       expect(textContainer!.style.paddingBottom).toBe('0px');
+    } finally {
+      clientWidthSpy.mockRestore();
+      clientHeightSpy.mockRestore();
+      scrollWidthSpy.mockRestore();
+      scrollHeightSpy.mockRestore();
+    }
+  });
+
+  it('spills tolerated vertical overhang without creating a scroll container (clip+visible, never auto)', () => {
+    const isFitContainer = (el: HTMLElement) =>
+      el.style.display === 'flex' && el.style.flexDirection === 'column';
+    const clientWidthSpy = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return isFitContainer(this) ? 252 : 0;
+      });
+    const clientHeightSpy = vi
+      .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return isFitContainer(this) ? 38 : 0;
+      });
+    const scrollWidthSpy = vi
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return isFitContainer(this) ? 252 : 0;
+      });
+    // Slightly taller than the 38px box but within the 1.1x fit tolerance: the
+    // overhang must spill visibly, not produce scrollbars via overflow-y:auto.
+    const scrollHeightSpy = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return isFitContainer(this) ? 40 : 0;
+      });
+
+    try {
+      const xml = `
+        <p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+              xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+          <p:nvSpPr>
+            <p:cNvPr id="301" name="文本框 300"/>
+            <p:cNvSpPr/>
+            <p:nvPr/>
+          </p:nvSpPr>
+          <p:spPr>
+            <a:xfrm><a:off x="4716050" y="2117131"/><a:ext cx="2400600" cy="360437"/></a:xfrm>
+            <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+            <a:noFill/>
+          </p:spPr>
+          <p:txBody>
+            <a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr"/>
+            <a:lstStyle/>
+            <a:p><a:r><a:rPr sz="1200"/><a:t>指标说明</a:t></a:r></a:p>
+          </p:txBody>
+        </p:sp>
+      `;
+
+      const el = renderShape(parseShapeNode(parseXml(xml)), createMockRenderContext());
+      const textContainer = Array.from(el.querySelectorAll('div')).find(
+        (div) => div.textContent?.includes('指标说明') && div.style.flexDirection === 'column',
+      ) as HTMLElement | undefined;
+
+      expect(textContainer).toBeDefined();
+      expect(textContainer!.style.transform).not.toContain('scale(');
+      // visible+clip is the only combo that keeps the spill visible without the
+      // browser computing overflow-y to `auto` (which renders scrollbars).
+      expect(textContainer!.style.overflowX).toBe('clip');
+      expect(textContainer!.style.overflowY).toBe('visible');
     } finally {
       clientWidthSpy.mockRestore();
       clientHeightSpy.mockRestore();
@@ -6294,5 +6363,199 @@ describe('ShapeRenderer', () => {
     const el = renderShape(parseShapeNode(parseXml(xml)), ctx);
 
     expect(el.querySelector('svg image')).toBeNull();
+  });
+});
+
+
+// ---------------------------------------------------------------------------
+// useBgFill — "Use Slide Background Fill" (幻灯片背景填充)
+// PowerPoint serializes this option as useBgFill="1" on <p:sp>; any fill left
+// in spPr is stale and must be replaced by the effective slide background.
+// ---------------------------------------------------------------------------
+describe('useBgFill (Use Slide Background Fill)', () => {
+  const BG_NS = 'xmlns="http://schemas.openxmlformats.org/presentationml/2006/main"\n' +
+    '           xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
+
+  function buildUseBgFillShapeXml(extraAttrs = ''): string {
+    return `
+    <p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+          xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+          useBgFill="1"${extraAttrs}>
+      <p:nvSpPr>
+        <p:cNvPr id="401" name="BgFill Shape"/>
+        <p:cNvSpPr/>
+        <p:nvPr/>
+      </p:nvSpPr>
+      <p:spPr>
+        <a:xfrm><a:off x="1200000" y="900000"/><a:ext cx="1800000" cy="900000"/></a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+        <a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>
+      </p:spPr>
+      <p:txBody>
+        <a:bodyPr/>
+        <a:lstStyle/>
+        <a:p><a:endParaRPr lang="zh-CN"/></a:p>
+      </p:txBody>
+    </p:sp>
+  `;
+  }
+
+  it('paints the shape with the slide background instead of the stale spPr solidFill', () => {
+    const ctx = createMockRenderContext();
+    ctx.slide.background = parseXml(
+      `<bg ${BG_NS}><bgPr><a:solidFill><a:srgbClr val="1B3A6B"/></a:solidFill></bgPr></bg>`,
+    );
+
+    const el = renderShape(parseShapeNode(parseXml(buildUseBgFillShapeXml())), ctx);
+    const fills = Array.from(el.querySelectorAll('path'))
+      .map((path) => path.getAttribute('fill'))
+      .filter((fill): fill is string => fill !== null);
+
+    expect(fills).toContain('#1B3A6B');
+    expect(fills).not.toContain('#FF0000');
+  });
+
+  it('falls back to white when the slide/layout/master chain has no background', () => {
+    const ctx = createMockRenderContext();
+    const el = renderShape(parseShapeNode(parseXml(buildUseBgFillShapeXml())), ctx);
+    const fills = Array.from(el.querySelectorAll('path'))
+      .map((path) => path.getAttribute('fill'))
+      .filter((fill): fill is string => fill !== null);
+
+    expect(fills).toContain('#FFFFFF');
+    expect(fills).not.toContain('#FF0000');
+  });
+
+  it('renders the slide background image as a slide-aligned window', () => {
+    const ctx = createMockRenderContext();
+    ctx.slide.background = parseXml(
+      `<bg ${BG_NS}><bgPr><a:blipFill><a:blip r:embed="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></a:blipFill></bgPr></bg>`,
+    );
+    ctx.slide.rels.set('rId1', { type: 'image', target: 'ppt/media/image1.png' });
+    ctx.presentation.media.set('ppt/media/image1.png', new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+
+    const el = renderShape(parseShapeNode(parseXml(buildUseBgFillShapeXml())), ctx);
+    const image = el.querySelector('svg image') as SVGImageElement | null;
+
+    expect(image).toBeTruthy();
+    // The image must be offset by the negative shape position and sized to the
+    // full slide, so the shape reveals the background exactly behind it.
+    expect(image!.getAttribute('x')).toBe(String(-emuToPx(1200000)));
+    expect(image!.getAttribute('y')).toBe(String(-emuToPx(900000)));
+    expect(image!.getAttribute('width')).toBe(String(ctx.presentation.width));
+    expect(image!.getAttribute('height')).toBe(String(ctx.presentation.height));
+    expect(image!.getAttribute('clip-path')).toMatch(/^url\(#shape-clip-/);
+  });
+
+  it('uses a shape-local gradient from the slide background when the bg is a gradient', () => {
+    const ctx = createMockRenderContext();
+    ctx.slide.background = parseXml(
+      `<bg ${BG_NS}><bgPr><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="112244"/></a:gs><a:gs pos="100000"><a:srgbClr val="8899AA"/></a:gs></a:gsLst><a:lin ang="5400000"/></a:gradFill></bgPr></bg>`,
+    );
+
+    const el = renderShape(parseShapeNode(parseXml(buildUseBgFillShapeXml())), ctx);
+    const stops = Array.from(el.querySelectorAll('linearGradient stop')).map((stop) =>
+      stop.getAttribute('stop-color'),
+    );
+
+    expect(stops).toContain('#112244');
+    expect(stops).toContain('#8899AA');
+  });
+});
+
+
+// ---------------------------------------------------------------------------
+// useBgFill — "Use Slide Background Fill" (幻灯片背景填充)
+// PowerPoint serializes this option as useBgFill="1" on <p:sp>; any fill left
+// in spPr is stale and must be replaced by the effective slide background.
+// ---------------------------------------------------------------------------
+describe('useBgFill (Use Slide Background Fill)', () => {
+  const BG_NS = 'xmlns="http://schemas.openxmlformats.org/presentationml/2006/main"\n' +
+    '           xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
+
+  function buildUseBgFillShapeXml(extraAttrs = ''): string {
+    return `
+    <p:sp xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"
+          xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+          useBgFill="1"${extraAttrs}>
+      <p:nvSpPr>
+        <p:cNvPr id="401" name="BgFill Shape"/>
+        <p:cNvSpPr/>
+        <p:nvPr/>
+      </p:nvSpPr>
+      <p:spPr>
+        <a:xfrm><a:off x="1200000" y="900000"/><a:ext cx="1800000" cy="900000"/></a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+        <a:solidFill><a:srgbClr val="FF0000"/></a:solidFill>
+      </p:spPr>
+      <p:txBody>
+        <a:bodyPr/>
+        <a:lstStyle/>
+        <a:p><a:endParaRPr lang="zh-CN"/></a:p>
+      </p:txBody>
+    </p:sp>
+  `;
+  }
+
+  it('paints the shape with the slide background instead of the stale spPr solidFill', () => {
+    const ctx = createMockRenderContext();
+    ctx.slide.background = parseXml(
+      `<bg ${BG_NS}><bgPr><a:solidFill><a:srgbClr val="1B3A6B"/></a:solidFill></bgPr></bg>`,
+    );
+
+    const el = renderShape(parseShapeNode(parseXml(buildUseBgFillShapeXml())), ctx);
+    const fills = Array.from(el.querySelectorAll('path'))
+      .map((path) => path.getAttribute('fill'))
+      .filter((fill): fill is string => fill !== null);
+
+    expect(fills).toContain('#1B3A6B');
+    expect(fills).not.toContain('#FF0000');
+  });
+
+  it('falls back to white when the slide/layout/master chain has no background', () => {
+    const ctx = createMockRenderContext();
+    const el = renderShape(parseShapeNode(parseXml(buildUseBgFillShapeXml())), ctx);
+    const fills = Array.from(el.querySelectorAll('path'))
+      .map((path) => path.getAttribute('fill'))
+      .filter((fill): fill is string => fill !== null);
+
+    expect(fills).toContain('#FFFFFF');
+    expect(fills).not.toContain('#FF0000');
+  });
+
+  it('renders the slide background image as a slide-aligned window', () => {
+    const ctx = createMockRenderContext();
+    ctx.slide.background = parseXml(
+      `<bg ${BG_NS}><bgPr><a:blipFill><a:blip r:embed="rId1" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></a:blipFill></bgPr></bg>`,
+    );
+    ctx.slide.rels.set('rId1', { type: 'image', target: 'ppt/media/image1.png' });
+    ctx.presentation.media.set('ppt/media/image1.png', new Uint8Array([0x89, 0x50, 0x4e, 0x47]));
+
+    const el = renderShape(parseShapeNode(parseXml(buildUseBgFillShapeXml())), ctx);
+    const image = el.querySelector('svg image') as SVGImageElement | null;
+
+    expect(image).toBeTruthy();
+    // The image must be offset by the negative shape position and sized to the
+    // full slide, so the shape reveals the background exactly behind it.
+    expect(image!.getAttribute('x')).toBe(String(-emuToPx(1200000)));
+    expect(image!.getAttribute('y')).toBe(String(-emuToPx(900000)));
+    expect(image!.getAttribute('width')).toBe(String(ctx.presentation.width));
+    expect(image!.getAttribute('height')).toBe(String(ctx.presentation.height));
+    expect(image!.getAttribute('clip-path')).toMatch(/^url\(#shape-clip-/);
+  });
+
+  it('uses a shape-local gradient from the slide background when the bg is a gradient', () => {
+    const ctx = createMockRenderContext();
+    ctx.slide.background = parseXml(
+      `<bg ${BG_NS}><bgPr><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="112244"/></a:gs><a:gs pos="100000"><a:srgbClr val="8899AA"/></a:gs></a:gsLst><a:lin ang="5400000"/></a:gradFill></bgPr></bg>`,
+    );
+
+    const el = renderShape(parseShapeNode(parseXml(buildUseBgFillShapeXml())), ctx);
+    const stops = Array.from(el.querySelectorAll('linearGradient stop')).map((stop) =>
+      stop.getAttribute('stop-color'),
+    );
+
+    expect(stops).toContain('#112244');
+    expect(stops).toContain('#8899AA');
   });
 });

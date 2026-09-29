@@ -10,6 +10,7 @@ import {
   resolveThemeFillReference,
   getFocusedGradientStops,
   getGradientFocusOffset,
+  gradientStopsHaveAlpha,
 } from '../../../src/renderer/StyleResolver';
 import { createMockRenderContext } from '../helpers/mockContext';
 import { xmlNode } from '../helpers/xmlNode';
@@ -1216,6 +1217,22 @@ describe('resolveColor — missing attribute defaults', () => {
 // ---------------------------------------------------------------------------
 // resolveGradientFill
 // ---------------------------------------------------------------------------
+
+describe('gradientStopsHaveAlpha', () => {
+  it('is false when every stop is opaque', () => {
+    expect(gradientStopsHaveAlpha([{ color: '#FF0000' }, { color: '#0000FF' }])).toBe(false);
+  });
+
+  it('is true when any stop carries alpha below 1', () => {
+    expect(
+      gradientStopsHaveAlpha([{ color: '#FF0000' }, { color: 'rgba(255,0,0,0.500)' }]),
+    ).toBe(true);
+  });
+
+  it('treats a fully transparent stop as alpha-bearing', () => {
+    expect(gradientStopsHaveAlpha([{ color: 'rgba(255,0,0,0.000)' }])).toBe(true);
+  });
+});
 
 describe('resolveGradientFill', () => {
   it('returns null when spPr has no gradFill', () => {
